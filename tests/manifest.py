@@ -70,8 +70,13 @@ ROUTEN = [
      "A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. From level 45 every "
      "`NAME` fact (birth name, married name …, not only the first) has `nameParts` `{prefix, given, nickname, surnamePrefix, "
      "surname, suffix, callName}` – the lines `2 NPFX`, `GIVN`, `NICK`, `SPFX`, `SURN`, `NSFX`, `_RUFNAME` as stored, `null` "
-     "where a line is missing; other facts have `nameParts: null`.", [XREF, P("relativeTo", "Relationship relative to this individual (default: own individual)")], None),
-    ("get", "Family", True, 1, "visitor", "One family with spouses, children and facts.",
+     "where a line is missing; other facts have `nameParts: null`. From level 48 each fact has `cause` and `age` (`2 CAUS`, `2 AGE` as "
+     "stored, e.g. `72y 3m`, `STILLBORN`; `null` where there is none – `details` still shows them the way webtrees does), and each "
+     "entry of `parentFamilies` and each child of a family has `pedigree`: the relationship of the child to these parents "
+     "(`2 PEDI` at its `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …, `null` where there is none). A further name is an ordinary `NAME` "
+     "fact; its kind (birth name, married name …) is the fact's `type` (`2 TYPE`) with `typeLabel`.", [XREF, P("relativeTo", "Relationship relative to this individual (default: own individual)")], None),
+    ("get", "Family", True, 1, "visitor", "One family with spouses, children and facts. From level 48 each child has `pedigree` "
+     "(`2 PEDI` at its link to this family: `BIRTH`, `ADOPTED`, `FOSTER` …, or `null`).",
      [P("xref", "Family identifier, e.g. `F12`", pflicht=True)], None),
     ("get", "Pedigree", True, 1, "visitor",
      "Ancestors as a list with Kekulé numbers (1 = root, 2 = father, 3 = mother …), up to 12 generations; "
@@ -109,8 +114,15 @@ ROUTEN = [
      "(table `favorite`, block “My favourites” on “My page”): `data` the user's, `treeFavorites` the tree's (set by managers), "
      "each person with `note`. Bookmarks from the old user setting (levels 11–29) are taken over once.", [], None),
     ("get", "Pending", True, 5, "moderator", "Records with pending changes.", [], None),
-    ("get", "Tags", True, 1, "visitor", "Facts and events the client may offer for adding, with labels.",
-     [P("type", "`INDI` or `FAM`", pflicht=True)], None),
+    ("get", "Tags", True, 1, "visitor", "Facts and events the client may offer for adding, with labels. With `all=1` (level 48) "
+     "the list goes on with everything else webtrees knows for an individual or a family (adoption, first communion, will, "
+     "property, marriage contract …): the entries of the short list first (`common: true`), the others sorted by label "
+     "(`common: false`). Left out is what has its own way (name, sex, source citation, associates, restriction, links, media, "
+     "research tasks), the LDS ordinances, identifiers of other systems (AFN, RFN, RIN, SSN) and pointers to other records. "
+     "The switches with which an administrator hides entries in webtrees' own forms do not apply. For `INDI` the answer also "
+     "carries `nameTypes` (values for `2 TYPE` at a name: `BIRTH`, `MARRIED`, `AKA`, `ESTATE` …) and `pedigrees` (values for "
+     "`pedigree`), each as `{value, label}` from webtrees.",
+     [P("type", "`INDI` or `FAM`", pflicht=True), P("all", "`1`: the full list with `common`, `nameTypes`, `pedigrees` (level 48)")], None),
     ("get", "Places", True, 8, "editor",
      "Place suggestions while typing, like webtrees' own autocomplete. `Berlin, Deu` searches per level. "
      "With `list=1` (level 21, visitor): every place at a visible fact – as written there – with the number of "
@@ -200,7 +212,11 @@ ROUTEN = [
      "its sub-lines (`3 TIME`), an empty date removes them with it. The same for dates in AddIndividual, AddSpouse and Citation. "
      "`nameParts` (level 46, only for `NAME`): `{prefix?, given?, nickname?, surnamePrefix?, surname?, suffix?, callName?}` written as stored "
      "(NPFX, GIVN, NICK, SPFX, SURN, NSFX, _RUFNAME); a part that is sent is set, `null` or empty removes it, a part not sent stays. With "
-     "`nameParts` nothing is derived from `value`; without it GIVN, SURN and NSFX come from the value as before. Errors `invalid-name`, `invalid-value`."),
+     "`nameParts` nothing is derived from `value`; without it GIVN, SURN and NSFX come from the value as before. "
+     "`cause` and `age` (level 48) set `2 CAUS` and `2 AGE`, empty removes the line; the age is written the way webtrees does "
+     "(`72Y 3M` → `72y 3m`, `stillborn` → `STILLBORN`). A further name (level 48): `{tag: \"NAME\", value: \"Anna /Meier/\", type: \"BIRTH\"}` – "
+     "`type` with a value from `Tags` `nameTypes`; `Reorder` (`names`) puts it first. An event of the full `Tags` list without date, "
+     "place or value is written as `1 WILL Y`. Errors `invalid-name`, `invalid-value`."),
     ("post", "Association", True, 20, "editor",
      "Write godparents, witnesses and other associates of a fact. `linked` replaces the linked individuals (`2 _ASSO` + "
      "`3 RELA`, written as webtrees does: `godparent`/`witness`; `other` needs `rela`); an individual already linked keeps "
@@ -223,12 +239,18 @@ ROUTEN = [
      "Add, change, delete or move a source citation on a fact – or a general citation on the record (no `factId`). "
      "Only the parts named in the body are replaced; everything else on the citation and the fact is kept.",
      [XREF], "`{factId?, index?, delete?, moveTo?, source?: \"S1\" | free text, page?, quality?: 0-3, date?, text?, note?, media?: [\"M1\"]}`"),
-    ("post", "DeleteFact", True, 1, "editor", "Delete a fact or event (not links like FAMC/FAMS).", [XREF], "`{factId}`"),
+    ("post", "DeleteFact", True, 1, "editor", "Delete a fact or event (not links like FAMC/FAMS). From level 48 the last `NAME` of an individual "
+     "is refused with `last-name`; further names are deleted like any fact.", [XREF], "`{factId}`"),
     ("post", "AddIndividual", True, 1, "editor", "Create an individual and link it as child, spouse, father or mother.", [],
      "`{relation: child|spouse|father|mother|none, relativeTo?, family?, given, surname, sex: M|F|U, birthDate?, "
-     "birthPlace?, dead?, deathDate?, deathPlace?, marriageDate?, marriagePlace?, facts?: [...]}`"),
-    ("post", "Link", True, 8, "editor", "Link two existing individuals (like AddIndividual without a new individual).", [],
-     "`{individual, relation: child|spouse|father|mother, relativeTo, family?, marriageDate?, marriagePlace?}`"),
+     "birthPlace?, dead?, deathDate?, deathPlace?, marriageDate?, marriagePlace?, facts?: [...], pedigree?}`. `pedigree` (level 48, "
+     "only with `relation: child`): the child's relationship to the parents, a value from `Tags` `pedigrees` (`BIRTH`, `ADOPTED`, `FOSTER` …), "
+     "written as `2 PEDI` at the new `1 FAMC`; `invalid-value` for anything else."),
+    ("post", "Link", True, 8, "editor", "Link two existing individuals (like AddIndividual without a new individual). From level 48 "
+     "`pedigree` (with `relation: child`) sets the child's relationship to the parents (`2 PEDI`: `BIRTH`, `ADOPTED`, `FOSTER` …). If the "
+     "individual already is a child of the family, a request with `pedigree` changes only this relationship (empty removes it; "
+     "notes and sources at the link stay) instead of answering `link-exists`.", [],
+     "`{individual, relation: child|spouse|father|mother, relativeTo, family?, marriageDate?, marriagePlace?, pedigree?}`"),
     ("post", "Unlink", True, 4, "editor", "Remove an individual from a family; the individual stays.", [],
      "`{family, individual}`"),
     ("post", "DeleteRecord", True, 4, "editor", "Delete a record with webtrees' own logic (links are removed too).", [XREF], None),
@@ -579,7 +601,8 @@ def falkenrath_aufrufe():
     aufrufe += [("Export", b, {"page": n}) for n in (1, 2, 3)]
     aufrufe += [("Sources", b, {}), ("Repositories", b, {}), ("MediaList", b, {}), ("MediaList", b, {"page": 2}),
                 ("Anniversaries", b, {"days": 60}), ("Places", b, {"list": 1}), ("Places", b, {"q": "Bie"}),
-                ("Tasks", b, {}), ("Changes", b, {"limit": 50}), ("Tags", b, {"type": "INDI"})]
+                ("Tasks", b, {}), ("Changes", b, {"limit": 50}), ("Tags", b, {"type": "INDI"}),
+                ("Tags", b, {"type": "INDI", "all": 1}), ("Tags", b, {"type": "FAM", "all": 1})]
     return aufrufe
 
 

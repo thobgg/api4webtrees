@@ -85,7 +85,7 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
     // unter diesem Namen liegen bei Bestandsinstallationen noch die Einstellungen (siehe boot()).
     public const string OLD_MODULE_NAME = '_webtreesand-api_';
     // Was welche Stufe gebracht hat, steht in docs/API.md (Spalte "since") und in CHANGELOG.md.
-    public const int    API_VERSION = 47;
+    public const int    API_VERSION = 48;
 
     /** Benutzereinstellung je Baum: die Merkliste als Liste von Personenkennungen. */
     private const string BOOKMARKS_PREF = 'api4webtrees_bookmarks';
@@ -164,6 +164,15 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
     private const array ADDABLE_TAGS = [
         'INDI' => ['BIRT', 'CHR', 'BAPM', 'CONF', 'DEAT', 'BURI', 'CREM', 'OCCU', 'RESI', 'EDUC', 'GRAD', 'RELI', 'NATI', 'TITL', 'EMIG', 'IMMI', 'NATU', 'CENS', 'RETI', 'EVEN', 'FACT', 'NOTE'],
         'FAM'  => ['MARR', 'ENGA', 'MARB', 'DIV', 'CENS', 'RESI', 'EVEN', 'NOTE'],
+    ];
+
+    // Ab Stufe 48 (Tags mit all=1): was webtrees an Person und Familie sonst noch kennt, kommt dazu - ausser dem, was
+    // einen eigenen Weg hat (Name, Geschlecht, Quelle, Beteiligte, Sperre, Verknuepfungen, Medien, Aufgaben), den
+    // Ordinanzen der Mormonen und den Kennnummern fremder Systeme. Verweise auf andere Datensaetze (ALIA, SUBM ...)
+    // fallen ueber ihre Elementklasse heraus.
+    private const array TAGS_NOT_OFFERED = [
+        'NAME', 'SEX', 'SOUR', 'ASSO', '_ASSO', 'RESN', 'SNOTE', 'FAMS', 'FAMC', 'HUSB', 'WIFE', 'CHIL', 'OBJE', 'CHAN',
+        '_UID', 'UID', '_TODO', '_WT_OBJE_SORT', 'BAPL', 'CONL', 'ENDL', 'SLGC', 'SLGS', 'AFN', 'RFN', 'RIN', 'SSN',
     ];
 
     public function __construct()
@@ -259,7 +268,7 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
 
     public function customModuleVersion(): string
     {
-        return '1.30.0';
+        return '1.31.0';
     }
 
     public function customModuleLatestVersionUrl(): string

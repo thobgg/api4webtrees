@@ -274,7 +274,8 @@ trait JsonBuilders
                     'place'  => $this->placeJson($child_family->getMarriagePlace(), null, null),
                 ];
             }
-            $children[] = $this->personSummary($child, $with_counts) + ['marriages' => $marriages];
+            // Ab Stufe 48: pedigree - das Verhaeltnis des Kindes zu dieser Familie (2 PEDI: BIRTH, ADOPTED, FOSTER ...), null ohne
+            $children[] = $this->personSummary($child, $with_counts) + ['marriages' => $marriages, 'pedigree' => $this->pedigree($child, $family)];
         }
 
         return [
@@ -292,6 +293,18 @@ trait JsonBuilders
             // Ab Stufe 34: 1 _UID der Familie
             'uids'     => $this->uidsJson($family),
         ];
+    }
+
+    /**
+     * Kindschaftsverhaeltnis (2 PEDI an "1 FAMC @F@") eines Kindes zu einer Familie, gross geschrieben - null, wenn
+     * keines dasteht oder der Benutzer die Verknuepfung nicht sehen darf.
+     */
+    private function pedigree(Individual $child, Family $family): string|null
+    {
+        $link = $child->facts(['FAMC'])->first(static fn (Fact $fact): bool => trim($fact->value(), '@') === $family->xref());
+        $pedi = $link instanceof Fact ? strtoupper(trim($link->attribute('PEDI'))) : '';
+
+        return $pedi === '' ? null : $pedi;
     }
 
     /**
@@ -389,6 +402,10 @@ trait JsonBuilders
                 // Ab Stufe 45: bei NAME die Teile des Namens, wie sie darunter stehen - fuer jeden Namen, nicht nur den
                 // ersten (Geburts-, Ehe-, Rufname ...). Sonst null. Bis 1.27.0 kamen sie nirgends heraus (Issue #27).
                 'nameParts'      => $tag === 'NAME' ? $this->nameParts($fact) : null,
+                // Ab Stufe 48: Ursache (2 CAUS) und Alter (2 AGE) wie gespeichert, null ohne - zum Bearbeiten; in
+                // details stehen sie weiter so, wie webtrees sie zeigt.
+                'cause'          => $fact->attribute('CAUS') === '' ? null : $fact->attribute('CAUS'),
+                'age'            => $fact->attribute('AGE') === '' ? null : $fact->attribute('AGE'),
             ];
         }
 

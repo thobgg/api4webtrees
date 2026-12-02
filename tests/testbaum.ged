@@ -94,7 +94,10 @@
 3 _LOC @L3@
 1 DEAT
 2 DATE 1900
+2 AGE 70y
+2 CAUS Altersschwäche
 1 FAMC @F1@
+2 PEDI BIRTH
 1 FAMS @F2@
 0 @I5@ INDI
 1 NAME Konrad /Markername/

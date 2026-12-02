@@ -6,6 +6,7 @@ namespace Api4Webtrees;
 
 use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\DB;
+use Fisharebest\Webtrees\Elements\AbstractEventElement;
 use Fisharebest\Webtrees\Exceptions\FileUploadException;
 use Fisharebest\Webtrees\Fact;
 use Fisharebest\Webtrees\Family;
@@ -859,6 +860,11 @@ trait WriteActions
             return $this->error(400, 'link-tag-not-allowed');
         }
 
+        // Ab Stufe 48: weitere Namen lassen sich loeschen, der letzte nicht - eine Person ohne Namen kennt webtrees nicht.
+        if ($this->shortTag($fact->tag()) === 'NAME' && $record->facts(['NAME'], false, null, true)->count() < 2) {
+            return $this->error(400, 'last-name');
+        }
+
         $record->deleteFact($fact_id, true);
 
         return $this->written($record);
@@ -906,6 +912,13 @@ trait WriteActions
             if (GedcomText::looksLikePointer($this->str($body, $key))) {
                 return $this->error(400, 'invalid-value');
             }
+        }
+
+        // Ab Stufe 48: pedigree - das Verhaeltnis des neuen Kindes zu den Eltern (nur bei relation child)
+        $pedigree = $this->pedigreeFromBody($body);
+
+        if ($pedigree === null) {
+            return $this->error(400, 'invalid-value');
         }
 
         $given   = GedcomText::namePart($this->str($body, 'given'));
@@ -961,7 +974,7 @@ trait WriteActions
 
         if ($relative !== null) {
             $marriage = $this->withLocPointers($tree, GedcomText::eventGedcom('MARR', $this->str($body, 'marriageDate'), $this->str($body, 'marriagePlace'), false));
-            $family   = $this->attach($relation, $new, $relative, $family, $marriage, false);
+            $family   = $this->attach($relation, $new, $relative, $family, $marriage, false, $relation === 'child' ? $pedigree : '');
         }
 
         return $this->written($new, ['family' => $family instanceof GedcomRecord ? $family->xref() : null], 201);
@@ -1018,12 +1031,28 @@ trait WriteActions
             'father', 'mother' => $family instanceof Family && ($family->husband()?->xref() === $individual->xref() || $family->wife()?->xref() === $individual->xref()),
         };
 
+        // Ab Stufe 48: pedigree - das Verhaeltnis des Kindes zu den Eltern. Ist das Kind schon in der Familie, aendert
+        // Link mit pedigree nur dieses Verhaeltnis (leer entfernt es), statt link-exists zu melden.
+        $pedigree = $this->pedigreeFromBody($body);
+
+        if ($pedigree === null) {
+            return $this->error(400, 'invalid-value');
+        }
+
+        if ($already && $relation === 'child' && $family instanceof Family && array_key_exists('pedigree', $body)) {
+            if (!$this->setPedigree($individual, $family, $pedigree)) {
+                return $this->error(403, 'fact-locked');
+            }
+
+            return $this->written($individual, ['family' => $family->xref()]);
+        }
+
         if ($already) {
             return $this->error(409, 'link-exists');
         }
 
         $marriage = $this->withLocPointers($tree, GedcomText::eventGedcom('MARR', $this->str($body, 'marriageDate'), $this->str($body, 'marriagePlace'), false));
-        $family   = $this->attach($relation, $individual, $relative, $family, $marriage, true);
+        $family   = $this->attach($relation, $individual, $relative, $family, $marriage, true, $relation === 'child' ? $pedigree : '');
 
         return $this->written($individual, ['family' => $family->xref()]);
     }
@@ -1070,7 +1099,7 @@ trait WriteActions
      * $person als Kind/Partner/Vater/Mutter von $relative eintragen - in $family oder einer neuen Familie.
      * $person_chan: bei einer eben angelegten Person gibt es noch nichts, dessen Aenderungsdatum zu setzen waere.
      */
-    private function attach(string $relation, Individual $person, Individual $relative, Family|null $family, string $marriage, bool $person_chan): Family
+    private function attach(string $relation, Individual $person, Individual $relative, Family|null $family, string $marriage, bool $person_chan, string $pedigree = ''): Family
     {
         $tree = $person->tree();
 
@@ -1083,7 +1112,7 @@ trait WriteActions
                     $family = $tree->createFamily("0 @@ FAM\n1 " . $link . ' @' . $relative->xref() . "@\n1 CHIL @" . $person->xref() . '@');
                     $relative->createFact('1 FAMS @' . $family->xref() . '@', true);
                 }
-                $person->createFact('1 FAMC @' . $family->xref() . '@', $person_chan);
+                $person->createFact('1 FAMC @' . $family->xref() . '@' . ($pedigree === '' ? '' : "\n2 PEDI " . $pedigree), $person_chan);
                 break;
 
             case 'spouse':
@@ -1541,7 +1570,7 @@ trait WriteActions
     private function checkedFactGedcom(array $body, string $old): array
     {
         // Ein Wert der Form @X@ waere fuer GEDCOM ein Verweis auf einen Datensatz, kein Text.
-        foreach (['value', 'place', 'note', 'type'] as $key) {
+        foreach (['value', 'place', 'note', 'type', 'cause', 'age'] as $key) {
             if (GedcomText::looksLikePointer($this->str($body, $key))) {
                 return ['', 'invalid-value'];
             }
@@ -1713,6 +1742,28 @@ trait WriteActions
             $gedcom = GedcomText::insertAfterFirstLine($gedcom, $type === '' ? '' : "\n2 TYPE " . $type);
         }
 
+        // Ursache und Alter (ab Stufe 48): "2 CAUS" und "2 AGE" setzen, leer entfernt die Zeile samt Unterzeilen. Das
+        // Alter in webtrees' Schreibweise (72y 3m, CHILD, STILLBORN).
+        foreach (['cause' => 'CAUS', 'age' => 'AGE'] as $field => $sub) {
+            if (!array_key_exists($field, $body)) {
+                continue;
+            }
+
+            $text = GedcomText::line($this->str($body, $field));
+
+            if ($sub === 'AGE' && $text !== '') {
+                $text = Registry::elementFactory()->make('INDI:DEAT:AGE')->canonical($text);
+            }
+
+            if ($text === '') {
+                $gedcom = (string) preg_replace('/\n2 ' . $sub . '( .*)?(\n[3-9] .*)*/', '', $gedcom);
+            } elseif (preg_match('/\n2 ' . $sub . '( .*)?/', $gedcom) === 1) {
+                $gedcom = (string) preg_replace_callback('/\n2 ' . $sub . '( .*)?/', static fn (): string => "\n2 " . $sub . ' ' . $text, $gedcom, 1);
+            } else {
+                $gedcom .= "\n2 " . $sub . ' ' . $text;
+            }
+        }
+
         if (array_key_exists('note', $body)) {
             $note   = GedcomText::multiline($this->str($body, 'note'), 3);
             // Nur die erste eingebettete Notiz ersetzen; Verweise auf Notiz-Datensaetze bleiben. Eine Patenliste
@@ -1730,13 +1781,72 @@ trait WriteActions
         }
 
         // "1 BIRT" ohne alles waere leer - GEDCOM schreibt dafuer "1 BIRT Y".
-        if (in_array($tag, GedcomText::EVENT_TAGS, true) && preg_match('/^1 ' . preg_quote($tag, '/') . '$/', $gedcom) === 1) {
+        if ($this->emptyMeansYes($tag) && preg_match('/^1 ' . preg_quote($tag, '/') . '$/', $gedcom) === 1) {
             $gedcom .= ' Y';
-        } elseif (in_array($tag, GedcomText::EVENT_TAGS, true)) {
+        } elseif ($this->emptyMeansYes($tag)) {
             $gedcom = (string) preg_replace('/^(1 ' . preg_quote($tag, '/') . ') Y(?=\n)/', '$1', $gedcom);
         }
 
         return $gedcom;
+    }
+
+    /**
+     * Ein Ereignis ohne Datum, Ort und Wert schreibt GEDCOM als "1 TAG Y". Fuer die Eintraege der festen Liste gilt,
+     * was immer galt (EVENT_TAGS); alles Weitere (ab Stufe 48: Adoption, Testament, Ehevertrag ...) richtet sich danach,
+     * ob webtrees es als Ereignis fuehrt. EVEN braucht eine Art und bekommt kein Y.
+     */
+    private function emptyMeansYes(string $tag): bool
+    {
+        if (in_array($tag, GedcomText::EVENT_TAGS, true)) {
+            return true;
+        }
+
+        if ($tag === 'EVEN' || in_array($tag, self::ADDABLE_TAGS['INDI'], true) || in_array($tag, self::ADDABLE_TAGS['FAM'], true)) {
+            return false;
+        }
+
+        return Registry::elementFactory()->make('INDI:' . $tag) instanceof AbstractEventElement
+            || Registry::elementFactory()->make('FAM:' . $tag) instanceof AbstractEventElement;
+    }
+
+    /**
+     * Das Kindschaftsverhaeltnis (2 PEDI) aus dem Rumpf: gross geschrieben, einer der Werte von webtrees oder leer.
+     * null, wenn der Wert keiner davon ist.
+     *
+     * @param array<string,mixed> $body
+     */
+    private function pedigreeFromBody(array $body): string|null
+    {
+        $pedigree = strtoupper(trim($this->str($body, 'pedigree')));
+
+        if ($pedigree === '') {
+            return '';
+        }
+
+        return array_key_exists($pedigree, Registry::elementFactory()->make('INDI:FAMC:PEDI')->values()) ? $pedigree : null;
+    }
+
+    /**
+     * Kindschaftsverhaeltnis eines Kindes zu einer Familie setzen: "2 PEDI" an seinem "1 FAMC @F@", leer entfernt es.
+     * Alles andere an der Verknuepfung (Notiz, Quelle) bleibt. false, wenn die Verknuepfung nicht aenderbar ist.
+     */
+    private function setPedigree(Individual $child, Family $family, string $pedigree): bool
+    {
+        $link = $child->facts(['FAMC'], false, null, true)->first(static fn (Fact $fact): bool => trim($fact->value(), '@') === $family->xref());
+
+        if (!$link instanceof Fact || !$link->canEdit()) {
+            return false;
+        }
+
+        $gedcom = (string) preg_replace('/\n2 PEDI( .*)?(\n[3-9] .*)*/', '', $link->gedcom());
+        [$first, $rest] = [...explode("\n", $gedcom, 2), ''];
+        $gedcom = $first . ($pedigree === '' ? '' : "\n2 PEDI " . $pedigree) . ($rest === '' ? '' : "\n" . $rest);
+
+        if ($gedcom !== $link->gedcom()) {
+            $child->updateFact($link->id(), $gedcom, true);
+        }
+
+        return true;
     }
 
     /**

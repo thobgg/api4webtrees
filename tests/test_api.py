@@ -81,6 +81,8 @@ def leseaufrufe(baum="testbaum"):
         ("Pending", baum, {}),
         ("Tags", baum, {"type": "INDI"}),
         ("Tags", baum, {"type": "FAM"}),
+        ("Tags", baum, {"type": "INDI", "all": 1}),
+        ("Tags", baum, {"type": "FAM", "all": 1}),
         ("Places", baum, {"q": ""}),
         ("Places", baum, {"q": "Marker"}),
         ("Places", baum, {"list": 1}),
@@ -620,6 +622,140 @@ class StufeDreissig(unittest.TestCase):
         self.assertTrue(lc and lc["time"].startswith("20"), lc)
         self.assertEqual("not-logged-in", U.sitzung().get("Changes", "testbaum").json["error"])
         self.assertTrue(len(U.sitzung("mitglied").get("Changes", "testbaum").json["changes"]) >= 1, "Mitglieder sehen den Verlauf sichtbarer Datensaetze")
+
+
+class StufeAchtundvierzig(unittest.TestCase):
+    """Weitere Namen mit Art, alle Ereignisarten von webtrees, Ursache und Alter, Kindschaftsverhaeltnis."""
+
+    def ged(self, xref):
+        return umgebung.sql("SELECT i_gedcom FROM wt_individuals WHERE i_id = ?", xref)[0][0]
+
+    def test_liste_wie_bisher_ohne_all(self):
+        s = U.sitzung("admin")
+        indi = s.get("Tags", "testbaum", type="INDI").json
+        self.assertEqual(22, len(indi["data"]))
+        self.assertEqual({"tag", "label", "isEvent"}, set(indi["data"][0]))
+        self.assertNotIn("nameTypes", indi)
+        self.assertEqual(8, len(s.get("Tags", "testbaum", type="FAM").json["data"]))
+
+    def test_alle_ereignisarten(self):
+        s = U.sitzung("admin")
+        indi = s.get("Tags", "testbaum", type="INDI", all=1).json
+        tags = [t["tag"] for t in indi["data"]]
+        self.assertEqual(len(tags), len(set(tags)), "nichts doppelt")
+        self.assertEqual(["BIRT", "CHR", "BAPM"], tags[:3], "die haeufigen zuerst, in ihrer Reihenfolge")
+        self.assertTrue(all(t["common"] for t in indi["data"][:22]) and not any(t["common"] for t in indi["data"][22:]))
+        for tag in ["ADOP", "FCOM", "WILL", "PROB", "PROP", "DSCR", "NCHI", "ORDN", "IDNO", "REFN"]:
+            self.assertIn(tag, tags)
+        for tag in ["NAME", "SEX", "SOUR", "ASSO", "RESN", "FAMC", "FAMS", "OBJE", "CHAN", "BAPL", "SLGC", "AFN", "RFN", "RIN", "SSN", "ALIA", "SUBM", "ANCI", "DESI", "_TODO", "_UID"]:
+            self.assertNotIn(tag, tags)
+        self.assertTrue(all(t["label"] and t["label"] != t["tag"] for t in indi["data"]), [t for t in indi["data"] if not t["label"] or t["label"] == t["tag"]])
+        mehr = [t["label"] for t in indi["data"][22:]]
+        self.assertEqual(sorted(mehr, key=str.casefold), mehr, "der Rest nach Bezeichnung")
+        ereignis = {t["tag"]: t["isEvent"] for t in indi["data"]}
+        self.assertEqual((True, True, False), (ereignis["ADOP"], ereignis["WILL"], ereignis["PROP"]))
+        arten = {a["value"]: a["label"] for a in indi["nameTypes"]}
+        for art in ["BIRTH", "MARRIED", "AKA", "ESTATE", "CHANGE", "MAIDEN"]:
+            self.assertTrue(arten.get(art), arten)
+        self.assertNotIn("", arten)
+        self.assertEqual({"BIRTH", "ADOPTED", "FOSTER"}, {"BIRTH", "ADOPTED", "FOSTER"} & {p["value"] for p in indi["pedigrees"]})
+        fam = s.get("Tags", "testbaum", type="FAM", all=1).json
+        ftags = [t["tag"] for t in fam["data"]]
+        for tag in ["MARC", "MARL", "MARS", "ANUL", "DIVF", "NCHI"]:
+            self.assertIn(tag, ftags)
+        for tag in ["HUSB", "WIFE", "CHIL", "SLGS", "SUBM", "RESN"]:
+            self.assertNotIn(tag, ftags)
+        self.assertNotIn("nameTypes", fam)
+
+    def test_weiterer_name_mit_art(self):
+        s = U.sitzung("admin")
+        a = s.post("Fact", "testbaum", {"tag": "NAME", "value": "Karl /Ehename/", "type": "MARRIED"}, xref="I4")
+        self.assertEqual(True, a.json["ok"], a)
+        namen = [f for f in s.get("Individual", "testbaum", xref="I4").json["facts"] if f["tag"] == "NAME"]
+        self.assertEqual(2, len(namen))
+        self.assertEqual(("MARRIED", "Ehename"), (namen[1]["type"], namen[1]["nameParts"]["surname"]))
+        self.assertTrue(namen[1]["typeLabel"] and namen[1]["typeLabel"] != "MARRIED", namen[1])
+        self.assertIn("1 NAME Karl /Ehename/\n2 TYPE MARRIED", self.ged("I4"))
+        self.assertIn("2 SURN Ehename", self.ged("I4"))
+        # Art am vorhandenen Namen setzen und wieder nehmen - der Name selbst bleibt
+        self.assertEqual(True, s.post("Fact", "testbaum", {"factId": namen[0]["id"], "type": "BIRTH"}, xref="I4").json["ok"])
+        self.assertIn("1 NAME Karl /Offen/\n2 TYPE BIRTH", self.ged("I4"))
+        namen = [f for f in s.get("Individual", "testbaum", xref="I4").json["facts"] if f["tag"] == "NAME"]
+        self.assertEqual(True, s.post("Fact", "testbaum", {"factId": namen[0]["id"], "type": ""}, xref="I4").json["ok"])
+        self.assertNotIn("TYPE BIRTH", self.ged("I4"))
+        # Der weitere Name laesst sich loeschen, der letzte nicht
+        namen = [f for f in s.get("Individual", "testbaum", xref="I4").json["facts"] if f["tag"] == "NAME"]
+        self.assertEqual(True, s.post("DeleteFact", "testbaum", {"factId": namen[1]["id"]}, xref="I4").json["ok"])
+        namen = [f for f in s.get("Individual", "testbaum", xref="I4").json["facts"] if f["tag"] == "NAME"]
+        self.assertEqual(1, len(namen))
+        self.assertEqual("last-name", s.post("DeleteFact", "testbaum", {"factId": namen[0]["id"]}, xref="I4").json["error"])
+        self.assertIn("1 NAME Karl /Offen/", self.ged("I4"))
+
+    def test_weitere_ereignisse(self):
+        s = U.sitzung("admin")
+        self.assertEqual(True, s.post("Fact", "testbaum", {"tag": "WILL"}, xref="I4").json["ok"])
+        self.assertEqual(True, s.post("Fact", "testbaum", {"tag": "ADOP", "date": "1851"}, xref="I4").json["ok"])
+        self.assertEqual(True, s.post("Fact", "testbaum", {"tag": "PROP", "value": "Hof Nr. 7"}, xref="I4").json["ok"])
+        ged = self.ged("I4")
+        self.assertIn("1 WILL Y", ged)
+        self.assertIn("1 ADOP\n2 DATE 1851", ged)
+        self.assertIn("1 PROP Hof Nr. 7", ged)
+        for f in s.get("Individual", "testbaum", xref="I4").json["facts"]:
+            if f["tag"] in ("WILL", "ADOP", "PROP"):
+                self.assertTrue(f["known"] and f["label"] != f["tag"], f)
+                self.assertEqual(True, s.post("DeleteFact", "testbaum", {"factId": f["id"]}, xref="I4").json["ok"])
+
+    def test_ursache_und_alter(self):
+        s = U.sitzung("admin")
+        a = s.post("Fact", "testbaum", {"tag": "DEAT", "date": "1901", "cause": "Fieber", "age": "72Y 3M"}, xref="I4")
+        self.assertEqual(True, a.json["ok"], a)
+        tod = lambda: next(f for f in s.get("Individual", "testbaum", xref="I4").json["facts"] if f["tag"] == "DEAT" and f["date"] and f["date"]["year"] == 1901)
+        self.assertEqual(("Fieber", "72y 3m"), (tod()["cause"], tod()["age"]))
+        self.assertIn("2 CAUS Fieber", self.ged("I4"))
+        self.assertIn("2 AGE 72y 3m", self.ged("I4"))
+        # nur die Ursache aendern: Alter und Datum bleiben
+        self.assertEqual(True, s.post("Fact", "testbaum", {"factId": tod()["id"], "cause": "Typhus"}, xref="I4").json["ok"])
+        self.assertEqual(("Typhus", "72y 3m", 1901), (tod()["cause"], tod()["age"], tod()["date"]["year"]))
+        self.assertEqual(True, s.post("Fact", "testbaum", {"factId": tod()["id"], "cause": "", "age": "stillborn"}, xref="I4").json["ok"])
+        self.assertEqual((None, "STILLBORN"), (tod()["cause"], tod()["age"]))
+        self.assertNotIn("CAUS", self.ged("I4").split("2 DATE 1901")[1].split("\n1 ")[0])
+        self.assertEqual("invalid-value", s.post("Fact", "testbaum", {"factId": tod()["id"], "cause": "@I1@"}, xref="I4").json["error"])
+        fakten = s.get("Individual", "testbaum", xref="I4").json["facts"]
+        ohne = next(f for f in fakten if f["tag"] == "BIRT")
+        self.assertEqual((None, None), (ohne["cause"], ohne["age"]))
+        alt = next(f for f in fakten if f["tag"] == "DEAT" and f["date"]["year"] == 1900)
+        self.assertEqual(("Altersschwäche", "70y"), (alt["cause"], alt["age"]), "aus dem Testbaum")
+        self.assertEqual(True, s.post("DeleteFact", "testbaum", {"factId": tod()["id"]}, xref="I4").json["ok"])
+
+    def test_kindschaftsverhaeltnis(self):
+        s = U.sitzung("admin")
+        eltern = lambda: s.get("Individual", "testbaum", xref="I4").json["parentFamilies"][0]
+        self.assertEqual(("F1", "BIRTH"), (eltern()["xref"], eltern()["pedigree"]))
+        link = {"individual": "I4", "relation": "child", "relativeTo": "I1", "family": "F1"}
+        self.assertEqual("link-exists", s.post("Link", "testbaum", link).json["error"], "ohne pedigree wie bisher")
+        self.assertEqual("invalid-value", s.post("Link", "testbaum", link | {"pedigree": "erfunden"}).json["error"])
+        a = s.post("Link", "testbaum", link | {"pedigree": "adopted"})
+        self.assertEqual((True, "F1"), (a.json["ok"], a.json["family"]), a)
+        self.assertIn("1 FAMC @F1@\n2 PEDI ADOPTED", self.ged("I4"))
+        self.assertEqual("ADOPTED", eltern()["pedigree"])
+        kinder = {c["xref"]: c["pedigree"] for c in s.get("Family", "testbaum", xref="F1").json["children"]}
+        self.assertEqual("ADOPTED", kinder["I4"])
+        self.assertIsNone(kinder["I5"])
+        self.assertEqual(True, s.post("Link", "testbaum", link | {"pedigree": "FOSTER"}).json["ok"])
+        self.assertEqual(1, self.ged("I4").count("2 PEDI"), "ersetzt, nicht angehaengt")
+        self.assertEqual("FOSTER", eltern()["pedigree"])
+        self.assertEqual(True, s.post("Link", "testbaum", link | {"pedigree": ""}).json["ok"])
+        self.assertNotIn("PEDI", self.ged("I4"))
+        self.assertEqual(1, self.ged("I4").count("1 FAMC @F1@"))
+        self.assertIsNone(eltern()["pedigree"])
+        self.assertEqual(True, s.post("Link", "testbaum", link | {"pedigree": "birth"}).json["ok"])
+        self.assertIn(U.sitzung("mitglied").post("Link", "testbaum", link | {"pedigree": "ADOPTED"}).json["error"], ("not-editable", "not-editor", "private"))
+        # neues Kind gleich mit Verhaeltnis
+        neu = s.post("AddIndividual", "testbaum", {"relation": "child", "relativeTo": "I1", "family": "F1", "given": "Pflege", "surname": "Kind", "sex": "F", "pedigree": "foster"}).json
+        self.assertEqual(True, neu["ok"], neu)
+        self.assertIn("1 FAMC @F1@\n2 PEDI FOSTER", self.ged(neu["xref"]))
+        self.assertEqual("invalid-value", s.post("AddIndividual", "testbaum", {"relation": "child", "relativeTo": "I1", "family": "F1", "given": "X", "surname": "Y", "pedigree": "nix"}).json["error"])
+        self.assertEqual(True, s.post("DeleteRecord", "testbaum", {}, xref=neu["xref"]).json["ok"])
 
 
 class Zusammenfuehren(unittest.TestCase):

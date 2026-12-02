@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.31.0 – 2026-12-02
+**Level 48 – further names, every kind of event, cause and age, relationship to parents.** No new route, only fields.
+`GET Tags` with `all=1` continues the short list with everything else webtrees knows for an individual or a family
+(adoption, first communion, will, property, marriage contract …), each entry with `common`; left out are entries with
+their own way (name, sex, citations, associates, links, media, tasks), LDS ordinances, identifiers of other systems and
+pointers. For `INDI` it also returns `nameTypes` and `pedigrees` as `{value, label}` from webtrees. A further name is a
+`NAME` fact added with `POST Fact` (`type`: `BIRTH`, `MARRIED`, `AKA`, `ESTATE` …); `POST DeleteFact` deletes further
+names and refuses the last one (`last-name`). `POST Fact` accepts `cause` and `age` (`2 CAUS`, `2 AGE`), facts return
+them as stored. An event of the full list without date, place or value is written as `1 WILL Y`. `pedigree` (`2 PEDI`
+at `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …) is returned with each entry of `parentFamilies` and each child of a family;
+`POST AddIndividual` and `POST Link` accept it for a child, and `Link` with `pedigree` on an existing child changes only
+this relationship. Without `all=1` and without the new fields nothing changes for existing clients.
+
 ## 1.30.0 – 2026-11-24
 **Level 47 – device token: apps stay signed in.** webtrees sets no session lifetime; where PHP's session clean-up runs
 (e.g. Synology Web Station), a session ends after `session.gc_maxlifetime` – 24 minutes by default – and an app asked for

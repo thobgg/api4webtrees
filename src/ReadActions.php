@@ -9,6 +9,8 @@ use Fisharebest\ExtCalendar\GregorianCalendar;
 use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\Contracts\UserInterface;
 use Fisharebest\Webtrees\DB;
+use Fisharebest\Webtrees\Elements\AbstractXrefElement;
+use Fisharebest\Webtrees\Elements\UnknownElement;
 use Fisharebest\Webtrees\Fact;
 use Fisharebest\Webtrees\Family;
 use Fisharebest\Webtrees\Http\Exceptions\HttpServiceUnavailableException;
@@ -555,7 +557,8 @@ trait ReadActions
 
         $parents = [];
         foreach ($individual->childFamilies() as $family) {
-            $parents[] = $this->familyJson($family, null, true);
+            // Ab Stufe 48: pedigree - das Verhaeltnis dieser Person zu diesen Eltern (2 PEDI), null ohne
+            $parents[] = $this->familyJson($family, null, true) + ['pedigree' => $this->pedigree($individual, $family)];
         }
 
         $spouses = [];
@@ -1495,22 +1498,65 @@ trait ReadActions
 
     /**
      * Beschriftete Liste der Ereignisse, die die App zum Hinzufuegen anbietet: ?type=INDI|FAM
+     * Ab Stufe 48 mit all=1: dazu alles, was webtrees an Person bzw. Familie sonst kennt (common: false, nach
+     * Bezeichnung sortiert), und bei INDI die Auswahllisten nameTypes (2 TYPE am Namen) und pedigrees (2 PEDI an der
+     * Verknuepfung zu den Eltern) - Werte und Bezeichnungen aus webtrees. Die Schalter, mit denen ein Verwalter
+     * Eintraege in den Formularen von webtrees ausblendet, gelten hier nicht: ein Client faltet die Liste selbst.
      */
     public function getTagsAction(ServerRequestInterface $request): ResponseInterface
     {
         Validator::attributes($request)->tree();
-        $type = Validator::queryParams($request)->isInArray(['INDI', 'FAM'])->string('type', 'INDI');
-        $data = [];
+        $type    = Validator::queryParams($request)->isInArray(['INDI', 'FAM'])->string('type', 'INDI');
+        $all     = Validator::queryParams($request)->string('all', '') === '1';
+        $factory = Registry::elementFactory();
+        $data    = [];
 
         foreach (self::ADDABLE_TAGS[$type] as $tag) {
             $data[] = [
                 'tag'     => $tag,
-                'label'   => $this->plain(Registry::elementFactory()->make($type . ':' . $tag)->label()),
+                'label'   => $this->plain($factory->make($type . ':' . $tag)->label()),
                 'isEvent' => in_array($tag, GedcomText::EVENT_TAGS, true),
-            ];
+            ] + ($all ? ['common' => true] : []);
         }
 
-        return response(['type' => $type, 'data' => $data]);
+        if (!$all) {
+            return response(['type' => $type, 'data' => $data]);
+        }
+
+        $more = [];
+
+        foreach (array_keys($factory->make($type)->subtags()) as $tag) {
+            $tag     = (string) $tag;
+            $element = $factory->make($type . ':' . $tag);
+
+            if (
+                in_array($tag, self::ADDABLE_TAGS[$type], true) || in_array($tag, self::TAGS_NOT_OFFERED, true)
+                || $element instanceof AbstractXrefElement || $element instanceof UnknownElement
+            ) {
+                continue;
+            }
+
+            $more[] = ['tag' => $tag, 'label' => $this->plain($element->label()), 'isEvent' => $this->emptyMeansYes($tag), 'common' => false];
+        }
+
+        usort($more, static fn (array $x, array $y): int => I18N::comparator()($x['label'], $y['label']));
+
+        $choices = static function (string $path) use ($factory): array {
+            $list = [];
+
+            foreach ($factory->make($path)->values() as $value => $label) {
+                if ((string) $value !== '') {
+                    $list[] = ['value' => (string) $value, 'label' => strip_tags((string) $label)];
+                }
+            }
+
+            return $list;
+        };
+
+        return response(['type' => $type, 'data' => [...$data, ...$more]] + ($type === 'INDI' ? [
+            'nameTypes' => $choices('INDI:NAME:TYPE'),
+            'pedigrees' => $choices('INDI:FAMC:PEDI'),
+        ] : []));
     }
 
     /**
