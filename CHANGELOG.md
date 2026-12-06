@@ -11,7 +11,8 @@ names and refuses the last one (`last-name`). `POST Fact` accepts `cause` and `a
 them as stored. An event of the full list without date, place or value is written as `1 WILL Y`. `pedigree` (`2 PEDI`
 at `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …) is returned with each entry of `parentFamilies` and each child of a family;
 `POST AddIndividual` and `POST Link` accept it for a child, and `Link` with `pedigree` on an existing child changes only
-this relationship. Without `all=1` and without the new fields nothing changes for existing clients.
+this relationship. `GET Info` names per tree `formatText` (`markdown` or empty), the tree's setting for showing notes
+as Markdown or plain text. Without `all=1` and without the new fields nothing changes for existing clients.
 
 ## 1.30.0 – 2026-11-24
 **Level 47 – device token: apps stay signed in.** webtrees sets no session lifetime; where PHP's session clean-up runs

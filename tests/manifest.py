@@ -50,7 +50,9 @@ ROUTEN = [
      "with label and value as webtrees shows them in the language of the request – a client can show any of them "
      "without reading GEDCOM. `sortName` shows unknown names as `…` instead of `@N.N.`/`@P.N.`. From level 41 "
      "`user.language`: the language the signed-in user chose under “My account” (`de`, `en-GB` …; empty for visitors "
-     "and without a choice of their own), so a client can start in it.", [], None),
+     "and without a choice of their own), so a client can start in it. From level 48 each tree has `formatText`: `markdown` when webtrees shows the "
+     "notes and other texts of this tree as Markdown (webtrees' default), empty for plain text – a client can show and "
+     "print them the same way.", [], None),
     ("get", "Individuals", True, 1, "visitor",
      "List of individuals, sorted by name, 50 per page. `q` filters by name – every name of a person, including "
      "married names and the nickname (`2 NICK`); with `scope=all` the words may appear anywhere in the visible data "

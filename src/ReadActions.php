@@ -147,6 +147,9 @@ trait ReadActions
                 'startXref'   => $this->startXref($tree, $user),
                 'treeDefaultXref' => $tree->getPreference('PEDIGREE_ROOT_ID'),
                 'availableModules' => $this->availableModules($tree, $user),
+                // Ab Stufe 48: wie webtrees Notizen und andere Texte dieses Stammbaums zeigt - 'markdown' (Voreinstellung
+                // von webtrees) oder '' fuer reinen Text (Verwaltung > Stammbaum > Format von Text und Notizen)
+                'formatText'  => $tree->getPreference('FORMAT_TEXT'),
                 // Anderer Wert als beim letzten Mal = neu laden (siehe lastChangeId())
                 'lastChange'  => $this->lastChangeId($tree),
             ];
