@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.31.0 – 2026-12-02
+## 1.31.0 – 2026-12-07
 **Level 48 to 50 – further names, every kind of event, cause and age, relationship to parents, nickname when adding, part of the tree as GEDCOM.**
 Level 49: `POST AddIndividual` accepts `nickname`, written as `2 NICK` below the name like webtrees' own form does.
 Level 50: new route `POST Extract` – the individuals and families in `xrefs`, the families linking them and the sources, notes, media,
