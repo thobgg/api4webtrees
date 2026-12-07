@@ -2263,6 +2263,75 @@ class Nachrichten(unittest.TestCase):
         self.assertEqual(0, m.info()["user"]["messages"])
 
 
+class Auszug(unittest.TestCase):
+    """Stufe 50: POST Extract - ein Ausschnitt des Baums als GEDCOM, wie der Sammelbehaelter von webtrees."""
+
+    def roh(self, s, rumpf):
+        req = urllib.request.Request(s.url("/module/_api4webtrees_/Extract/testbaum"), data=json.dumps(rumpf).encode(), method="POST")
+        req.add_header("Content-Type", "application/json")
+        req.add_header("X-CSRF-TOKEN", s.csrf)
+        with s.oeffner.open(req, timeout=60) as r:
+            return r.headers.get("content-type", ""), r.read()
+
+    def test_auszug_mit_familien_und_verweisen(self):
+        s = U.sitzung("admin")
+        art, daten = self.roh(s, {"xrefs": ["I1", "I2", "I4"], "privacy": "none"})
+        self.assertIn("gedcom", art)
+        g = daten.decode("utf-8")
+        for x in ["0 @I1@ INDI", "0 @I2@ INDI", "0 @I4@ INDI", "0 @F1@ FAM", "0 @S1@ SOUR", "0 @S2@ SOUR", "0 @R1@ REPO", "0 @L1@ _LOC",
+                  "0 @L3@ _LOC", "1 HUSB @I1@", "1 CHIL @I4@"]:
+            self.assertIn(x, g)
+        # F2 verbindet nur Karl mit seinem nicht gewaehlten Sohn: weder die Familie noch Verweise darauf; Konrad (I5) fehlt
+        for x in ["@F2@", "@I3@", "@I5@", LEBEND]:
+            self.assertNotIn(x, g)
+        self.assertTrue(g.rstrip().endswith("0 TRLR"))
+
+    def test_auszug_wie_fuer_besucher(self):
+        """Wie im Sammelbehaelter: was Besucher nicht sehen, fehlt samt Verweis - hier Quellen und Archive (webtrees'
+        Voreinstellung: nur fuer Mitglieder) und F1, weil Konrad darin vertraulich ist (webtrees verbirgt dann die Familie)."""
+        g = self.roh(U.sitzung("admin"), {"xrefs": ["I1", "I2", "I4"]})[1].decode("utf-8")
+        for x in ["0 @I1@ INDI", "0 @I2@ INDI", "0 @I4@ INDI", "0 @L1@ _LOC", "0 @L3@ _LOC"]:
+            self.assertIn(x, g)
+        for x in ["@F1@", "@S1@", "@S2@", "@R1@", BERUF, KONFIDENZ, SEGMENT_PRIVAT]:
+            self.assertNotIn(x, g)
+
+    def test_datenschutz_je_rolle(self):
+        admin = U.sitzung("admin")
+        g = self.roh(admin, {"xrefs": ["I1"], "privacy": "none"})[1].decode("utf-8")
+        self.assertIn(BERUF, g)
+        self.assertIn("0 @S2@ SOUR", g)
+        m = U.sitzung("mitglied")
+        self.assertEqual("privacy-not-allowed", m.post("Extract", "testbaum", {"xrefs": ["I1"], "privacy": "none"}).json["error"])
+        g = self.roh(m, {"xrefs": ["I1"], "privacy": "member"})[1].decode("utf-8")
+        self.assertIn(BERUF, g)
+        self.assertIn("0 @S1@ SOUR", g)
+        self.assertNotIn(KONFIDENZ, g)
+        self.assertEqual("not-logged-in", U.sitzung().post("Extract", "testbaum", {"xrefs": ["I1"]}).json["error"])
+        self.assertEqual("missing-xrefs", admin.post("Extract", "testbaum", {"xrefs": []}).json["error"])
+        self.assertEqual("invalid-value", admin.post("Extract", "testbaum", {"xrefs": ["I1"], "privacy": "alle"}).json["error"])
+        self.assertEqual("not-found", admin.post("Extract", "testbaum", {"xrefs": ["X999"]}).json["error"])
+
+    def test_gedzip_mit_bildern(self):
+        import io
+        import zipfile
+        s = U.sitzung("admin")
+        neu = s.post("AddIndividual", "testbaum", {"relation": "none", "given": "Bild", "surname": "Auszug", "sex": "F", "dead": True}).json["xref"]
+        rumpf, art = manifest.multipart({"title": "Auszugsbild"}, ("auszug.png", manifest.PNG, "image/png"))
+        req = urllib.request.Request(s.url("/module/_api4webtrees_/Media/testbaum", xref=neu), data=rumpf, method="POST")
+        req.add_header("Content-Type", art)
+        req.add_header("X-CSRF-TOKEN", s.csrf)
+        self.assertTrue(s._senden(req).json.get("ok"))
+        art, daten = self.roh(s, {"xrefs": [neu], "privacy": "visitor", "media": True})
+        self.assertIn("zip", art)
+        z = zipfile.ZipFile(io.BytesIO(daten))
+        namen = z.namelist()
+        self.assertIn("gedcom.ged", namen)
+        g = z.read("gedcom.ged").decode("utf-8")
+        datei = re.search(r"\n0 @[^@]+@ OBJE\r?\n1 FILE (.+)", g).group(1).strip()
+        self.assertIn(datei, namen)
+        self.assertEqual(manifest.PNG, z.read(datei))
+
+
 if __name__ == "__main__":
     sys.path.insert(0, umgebung.HIER)
     unittest.main(verbosity=2)

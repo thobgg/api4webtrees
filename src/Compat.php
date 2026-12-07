@@ -58,6 +58,14 @@ final class Compat
     }
 
     /**
+     * Stufe "Verwalter" fuer canShow()/privatizeGedcom().
+     */
+    public static function manager(): int|BackedEnum
+    {
+        return self::level(self::MANAGER);
+    }
+
+    /**
      * Stufe "Mitglied" fuer canShow()/canShowName().
      */
     public static function member(): int|BackedEnum

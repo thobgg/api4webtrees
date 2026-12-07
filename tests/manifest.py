@@ -34,6 +34,7 @@ XREF = P("xref", "Record identifier, e.g. `I123`", pflicht=True)
 
 # Routen, die ein Bild statt JSON liefern
 BILDROUTEN = {"Portrait"}
+DATEIROUTEN = {"Extract"}
 
 # (Methode, Aktion, mit Baum, Stufe, Rolle, Kurzbeschreibung, Parameter, Rumpf)
 ROUTEN = [
@@ -341,11 +342,21 @@ ROUTEN = [
     ("post", "MessageDelete", True, 42, "member",
      "Delete messages from the own inbox – only own ones, as the block does; foreign ids are ignored.",
      [], "`{ids}`. Answer: `{ok, deleted}`."),
+    ("post", "Extract", True, 50, "member",
+     "Part of the tree as a GEDCOM file – e.g. the people of a chart, to give a relative their branch. Works like webtrees' "
+     "clippings cart: the individuals and families in `xrefs`, every family that links two of these individuals (couple, parent "
+     "and child), and the sources, notes, media objects, repositories, locations (`_LOC`) and submitters they refer to, "
+     "also over several steps. Links to records that are not included are removed with their sub-lines. `privacy` as in the "
+     "clippings cart: `visitor` or `member` for members, also `manager` for managers of the tree and `none` for administrators "
+     "(default `visitor`); records and facts this level may not see are left out. The answer is the file itself, not JSON: "
+     "GEDCOM (UTF-8, CRLF) or, with `media: true`, GEDZIP (`gedcom.ged` with the media files). Errors `missing-xrefs`, "
+     "`too-many` (more than 50000), `privacy-not-allowed`, `not-found` (nothing left to export), `zip-unavailable` (GEDZIP needs PHP's zip extension).",
+     [], "`{xrefs: [I1, F1 …], privacy?: visitor|member|manager|none, media?, filename?}`"),
 ]
 
 FEHLER = sorted(set(re.findall(r"error\((\d+), '([a-z-]+)'\)", "".join(
     open(os.path.join(umgebung.MODUL, f)).read() for f in
-    ["Api4WebtreesModule.php", "src/ReadActions.php", "src/WriteActions.php", "src/AppPages.php", "src/MergeActions.php", "src/TaskActions.php", "src/MessageActions.php", "src/DeviceActions.php"]))),
+    ["Api4WebtreesModule.php", "src/ReadActions.php", "src/WriteActions.php", "src/AppPages.php", "src/MergeActions.php", "src/TaskActions.php", "src/MessageActions.php", "src/DeviceActions.php", "src/ExtractActions.php"]))),
     key=lambda e: (e[0], e[1]))
 
 
@@ -639,6 +650,10 @@ def openapi(beispiele):
             "responses": {"200": {"description": "Result – or an error object (`ok: false`, see `Error`)",
                                   "content": {"application/json": {"schema": ableiten(werte) if werte else {}}}}},
         }
+        if aktion in DATEIROUTEN:
+            op["responses"]["200"]["content"] = {"text/x-gedcom": {"schema": {"type": "string", "format": "binary"}},
+                                                 "application/zip": {"schema": {"type": "string", "format": "binary"}},
+                                                 "application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
         if aktion in BILDROUTEN:
             op["responses"]["200"]["content"] = {"image/*": {"schema": {"type": "string", "format": "binary"}},
                                                  "application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
@@ -701,7 +716,7 @@ def markdown(api):
                 z.append("")
             if op.get("x-body"):
                 z += [f"Body: {op['x-body']}", ""]
-            schema = {} if op["operationId"][3:] in BILDROUTEN else op["responses"]["200"]["content"]["application/json"]["schema"]
+            schema = {} if op["operationId"][3:] in BILDROUTEN | DATEIROUTEN else op["responses"]["200"]["content"]["application/json"]["schema"]
             if schema.get("properties"):
                 felder = ", ".join(f"`{k}`" for k in schema["properties"])
                 z += [f"Answer fields: {felder} – full schema in openapi.json.", ""]
