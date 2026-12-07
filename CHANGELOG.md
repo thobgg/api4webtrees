@@ -1,7 +1,8 @@
 # Changelog
 
 ## 1.31.0 – 2026-12-02
-**Level 48 – further names, every kind of event, cause and age, relationship to parents.** No new route, only fields.
+**Level 48 and 49 – further names, every kind of event, cause and age, relationship to parents, nickname when adding.** No new route, only fields.
+Level 49: `POST AddIndividual` accepts `nickname`, written as `2 NICK` below the name like webtrees' own form does.
 `GET Tags` with `all=1` continues the short list with everything else webtrees knows for an individual or a family
 (adoption, first communion, will, property, marriage contract …), each entry with `common`; left out are entries with
 their own way (name, sex, citations, associates, links, media, tasks), LDS ordinances, identifiers of other systems and

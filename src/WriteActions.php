@@ -923,6 +923,9 @@ trait WriteActions
 
         $given   = GedcomText::namePart($this->str($body, 'given'));
         $surname = GedcomText::namePart($this->str($body, 'surname'));
+        // Ab Stufe 49: Spitzname als eigene Zeile 2 NICK unter dem Namen, wie das Formular von webtrees ihn schreibt -
+        // nicht in Anfuehrungszeichen im Namen (die setzt erst die Anzeige, siehe recordName).
+        $nickname = GedcomText::namePart(str_replace('"', '', $this->str($body, 'nickname')));
         $sex     = strtoupper($this->str($body, 'sex', 'U'));
         $sex     = in_array($sex, ['M', 'F', 'U', 'X'], true) ? $sex : 'U';
 
@@ -965,6 +968,7 @@ trait WriteActions
         $gedcom = "0 @@ INDI\n1 NAME " . trim($given . ' /' . $surname . '/');
         $gedcom .= $given === '' ? '' : "\n2 GIVN " . $given;
         $gedcom .= $surname === '' ? '' : "\n2 SURN " . $surname;
+        $gedcom .= $nickname === '' ? '' : "\n2 NICK " . $nickname;
         $gedcom .= "\n1 SEX " . $sex;
         $gedcom .= GedcomText::eventGedcom('BIRT', $this->str($body, 'birthDate'), $this->str($body, 'birthPlace'), false);
         $gedcom .= GedcomText::eventGedcom('DEAT', $this->str($body, 'deathDate'), $this->str($body, 'deathPlace'), ($body['dead'] ?? false) === true);

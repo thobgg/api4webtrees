@@ -245,7 +245,8 @@ ROUTEN = [
      "is refused with `last-name`; further names are deleted like any fact.", [XREF], "`{factId}`"),
     ("post", "AddIndividual", True, 1, "editor", "Create an individual and link it as child, spouse, father or mother.", [],
      "`{relation: child|spouse|father|mother|none, relativeTo?, family?, given, surname, sex: M|F|U, birthDate?, "
-     "birthPlace?, dead?, deathDate?, deathPlace?, marriageDate?, marriagePlace?, facts?: [...], pedigree?}`. `pedigree` (level 48, "
+     "birthPlace?, dead?, deathDate?, deathPlace?, marriageDate?, marriagePlace?, facts?: [...], pedigree?, nickname?}`. `nickname` (level 49): the nickname, written as `2 NICK` below "
+     "the name as webtrees' own form does (not in quotes in the name; answers show it in quotes in `name`). `pedigree` (level 48, "
      "only with `relation: child`): the child's relationship to the parents, a value from `Tags` `pedigrees` (`BIRTH`, `ADOPTED`, `FOSTER` …), "
      "written as `2 PEDI` at the new `1 FAMC`; `invalid-value` for anything else."),
     ("post", "Link", True, 8, "editor", "Link two existing individuals (like AddIndividual without a new individual). From level 48 "

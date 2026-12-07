@@ -1778,6 +1778,21 @@ class Schreiben(unittest.TestCase):
         self.assertIsNone(next(f for f in self.fakten(s, p) if f["tag"] == "SEX")["nameParts"])
         self.assertEqual([], [d for n in namen for d in n["details"] if d["tag"] in ("NPFX", "GIVN", "NICK", "SPFX", "SURN", "NSFX", "_RUFNAME")])
 
+    def test_spitzname_beim_anlegen(self):
+        """Stufe 49: AddIndividual mit nickname schreibt 2 NICK unter den Namen, nicht in den Namen."""
+        s = U.sitzung("admin")
+        neu = s.post("AddIndividual", "testbaum", {"relation": "none", "given": "Johannes", "surname": "Rufprobe", "sex": "M", "dead": True,
+                                                   "nickname": ' "Jonny" '})
+        self.assertEqual(True, neu.json["ok"], neu)
+        name = next(f for f in self.fakten(s, neu.json["xref"]) if f["tag"] == "NAME")
+        self.assertEqual({"prefix": None, "given": "Johannes", "nickname": "Jonny", "surnamePrefix": None, "surname": "Rufprobe", "suffix": None,
+                          "callName": None}, name["nameParts"])
+        g = umgebung.sql("SELECT i_gedcom FROM wt_individuals WHERE i_id = ?", neu.json["xref"])[0][0]
+        self.assertIn("\n1 NAME Johannes /Rufprobe/\n2 GIVN Johannes\n2 SURN Rufprobe\n2 NICK Jonny\n", g)
+        ohne = s.post("AddIndividual", "testbaum", {"relation": "none", "given": "Ohne", "surname": "Rufprobe", "sex": "M", "dead": True, "nickname": ""})
+        name = next(f for f in self.fakten(s, ohne.json["xref"]) if f["tag"] == "NAME")
+        self.assertIsNone(name["nameParts"]["nickname"])
+
     def test_namensteile_schreiben(self):
         """Stufe 46: nameParts beim Aendern eines NAME-Fakts - gesendet wird gesetzt, leer entfernt, nicht gesendet bleibt (Issue #28)."""
         s = U.sitzung("admin")
