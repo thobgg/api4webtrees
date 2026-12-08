@@ -59,6 +59,9 @@ def leseaufrufe(baum="testbaum"):
     for q in ["", LEBEND, KONFIDENZ, NAME_PRIVAT, BERUF, GEHEIMBAUM, "Offen"]:
         aufrufe.append(("Individuals", baum, {"q": q}))
         aufrufe.append(("Individuals", baum, {"q": q, "scope": "all"}))
+    aufrufe.append(("Individuals", baum, {"surnames": 1}))
+    for name in ["Offen", "Markerlebend", "Markername", ""]:
+        aufrufe.append(("Individuals", baum, {"surname": name}))
     for x in personen:
         aufrufe += [
             ("Individual", baum, {"xref": x}),
@@ -756,6 +759,63 @@ class StufeAchtundvierzig(unittest.TestCase):
         self.assertIn("1 FAMC @F1@\n2 PEDI FOSTER", self.ged(neu["xref"]))
         self.assertEqual("invalid-value", s.post("AddIndividual", "testbaum", {"relation": "child", "relativeTo": "I1", "family": "F1", "given": "X", "surname": "Y", "pedigree": "nix"}).json["error"])
         self.assertEqual(True, s.post("DeleteRecord", "testbaum", {}, xref=neu["xref"]).json["ok"])
+
+
+class StufeEinundfuenfzig(unittest.TestCase):
+    """Familiennamen mit Anzahl, Personen eines Familiennamens, Stand des Stammbaums, Herkunft von Geburt und Tod."""
+
+    def test_familiennamen(self):
+        gast = U.sitzung(None).get("Individuals", "testbaum", surnames=1).json
+        namen = {n["surname"]: n["count"] for n in gast["surnames"]}
+        self.assertNotIn("data", gast)
+        self.assertEqual(gast["total"], sum(namen.values()))
+        self.assertIn("Offen", namen)
+        # Familiennamen verborgener Personen erscheinen fuer Gaeste nicht, auch nicht als Zahl
+        self.assertNotIn(LEBEND, namen)
+        self.assertNotIn(NAME_PRIVAT, namen)
+        admin = U.sitzung("admin").get("Individuals", "testbaum", surnames=1).json
+        alle = {n["surname"]: n["count"] for n in admin["surnames"]}
+        self.assertIn(LEBEND, alle)
+        self.assertIn(NAME_PRIVAT, alle)
+        self.assertGreater(admin["total"], gast["total"])
+        self.assertEqual(umgebung.sql("SELECT COUNT(*) FROM wt_individuals WHERE i_file = (SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum')")[0][0], admin["total"])
+
+    def test_personen_eines_familiennamens(self):
+        s = U.sitzung("admin")
+        namen = {n["surname"]: n["count"] for n in s.get("Individuals", "testbaum", surnames=1).json["surnames"]}
+        for name, anzahl in namen.items():
+            liste = s.get("Individuals", "testbaum", surname=name).json
+            self.assertEqual({name}, {p["surname"] for p in liste["data"]}, name)
+            self.assertEqual(anzahl, len(liste["data"]), name)
+        self.assertEqual([], s.get("Individuals", "testbaum", surname="Gibtesnicht").json["data"])
+        # ohne die neuen Parameter bleibt die Liste, wie sie war
+        self.assertEqual({"query", "page", "nextPage", "data"}, set(s.get("Individuals", "testbaum").json))
+        self.assertEqual([], U.sitzung(None).get("Individuals", "testbaum", surname=LEBEND).json["data"])
+
+    def test_stand_des_stammbaums(self):
+        for rolle in (None, "admin"):
+            info = U.sitzung(rolle).get("Info").json
+            self.assertEqual(51, info["api"])
+            baum = next(b for b in info["trees"] if b["name"] == "testbaum")
+            self.assertRegex(baum["updated"], r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}|$)")
+
+    def test_herkunft_von_geburt_und_tod(self):
+        s = U.sitzung("admin")
+        gesehen = set()
+        for p in s.get("Individuals", "testbaum").json["data"]:
+            ged = umgebung.sql("SELECT i_gedcom FROM wt_individuals WHERE i_id = ?", p["xref"])[0][0]
+            hat = lambda tag: re.search(r"\n1 " + tag + r"\b[^\n]*(\n[2-9] [^\n]*)*?\n2 DATE [^(\s]", ged) is not None
+            for feld, tags in (("birth", ("BIRT", "CHR", "BAPM")), ("death", ("DEAT", "BURI", "CREM"))):
+                erwartet = next((t for t in tags if hat(t)), None)
+                if p[feld] is None:
+                    self.assertIsNone(erwartet, p["xref"])
+                else:
+                    self.assertEqual(erwartet, p[feld]["tag"], p["xref"] + " " + feld)
+                    gesehen.add(erwartet)
+            self.assertEqual({"birth", "death"}, set(p["lifespanGedcom"]))
+        self.assertIn("BIRT", gesehen)
+        # die Heirat einer Familie traegt kein tag - es gibt dort nur eine Quelle fuer das Datum
+        self.assertNotIn("tag", s.get("Family", "testbaum", xref="F1").json["marriage"] or {})
 
 
 class Zusammenfuehren(unittest.TestCase):

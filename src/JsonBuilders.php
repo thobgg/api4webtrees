@@ -119,6 +119,16 @@ trait JsonBuilders
      *
      * @return array<string,mixed>
      */
+    private function primarySurname(Individual $individual): string
+    {
+        $primary = $individual->getAllNames()[$individual->getPrimaryName()] ?? [];
+
+        return str_contains($primary['surname'] ?? '', '@') ? '' : $this->plain($primary['surname'] ?? '');
+    }
+
+    /**
+     * @return array<string,mixed>
+     */
     private function personSummary(Individual $individual, bool $with_counts = false): array
     {
         // Vor- und Nachname getrennt (Nachname samt Namenszusatz wie "de' Medici"): der Desktop-Client zeigt
@@ -126,9 +136,9 @@ trait JsonBuilders
         $names   = $individual->getAllNames();
         $primary = $names[$individual->getPrimaryName()] ?? [];
         $given   = str_contains($primary['givn'] ?? '', '@') ? '' : $this->plain($primary['givn'] ?? '');
-        $surname = str_contains($primary['surname'] ?? '', '@') ? '' : $this->plain($primary['surname'] ?? '');
+        $surname = $this->primarySurname($individual);
 
-        $life = $this->lifespanGedcom($individual);
+        $life = $this->lifespanSource($individual);
 
         $summary = [
             'xref'       => $individual->xref(),
@@ -148,9 +158,11 @@ trait JsonBuilders
             'restricted' => $this->eingeschraenkt($individual),
             'lifespan'   => $this->plain($individual->lifespan()),
             // ab Stufe 44: die Daten hinter lifespan in GEDCOM-Form ("ABT 1865"); birth.date und death.date tragen sie als gedcom
-            'lifespanGedcom' => $life,
-            'birth'      => $this->eventJson($individual->getBirthDate(), $individual->getBirthPlace(), $life['birth'] ?? ''),
-            'death'      => $this->eventJson($individual->getDeathDate(), $individual->getDeathPlace(), $life['death'] ?? ''),
+            'lifespanGedcom' => ['birth' => $life['birth'], 'death' => $life['death']],
+            // ab Stufe 51: birth.tag und death.tag nennen das Ereignis, aus dem das Datum stammt (BIRT, sonst CHR, BAPM;
+            // DEAT, sonst BURI, CREM) - ein Client kann "getauft" statt "geboren" schreiben
+            'birth'      => $this->eventJson($individual->getBirthDate(), $individual->getBirthPlace(), $life['birth'] ?? '', $life['birthTag']),
+            'death'      => $this->eventJson($individual->getDeathDate(), $individual->getDeathPlace(), $life['death'] ?? '', $life['deathTag']),
             // ab Stufe 14: Rufname, Taufe, Begraebnis und erster Beruf - fuer Tafeln und Listen, ohne die Person
             // einzeln abzurufen. facts() liefert fuer nicht sichtbare Personen nichts, dann bleibt alles leer.
             'call'       => $individual->canShowName() ? $this->callName($individual, $primary['full'] ?? '') : '',
@@ -821,26 +833,41 @@ trait JsonBuilders
      */
     private function lifespanGedcom(Individual $individual): array
     {
-        $first = static function (array $tags) use ($individual): string|null {
+        $life = $this->lifespanSource($individual);
+
+        return ['birth' => $life['birth'], 'death' => $life['death']];
+    }
+
+    /**
+     * Wie lifespanGedcom(), dazu ab Stufe 51 birthTag und deathTag: das Ereignis, aus dem das Datum stammt.
+     *
+     * @return array{birth:string|null,death:string|null,birthTag:string|null,deathTag:string|null}
+     */
+    private function lifespanSource(Individual $individual): array
+    {
+        $first = static function (array $tags) use ($individual): array {
             if (!$individual->canShow()) {
-                return null;
+                return [null, null];
             }
 
             foreach ($tags as $tag) {
                 foreach ($individual->facts([$tag], false, null, true) as $fact) {
                     if ($fact->date()->isOK()) {
-                        return $fact->attribute('DATE');
+                        return [$fact->attribute('DATE'), $tag];
                     }
                 }
             }
 
-            return null;
+            return [null, null];
         };
 
-        return ['birth' => $first(['BIRT', 'CHR', 'BAPM']), 'death' => $first(['DEAT', 'BURI', 'CREM'])];
+        [$birth, $birth_tag] = $first(['BIRT', 'CHR', 'BAPM']);
+        [$death, $death_tag] = $first(['DEAT', 'BURI', 'CREM']);
+
+        return ['birth' => $birth, 'death' => $death, 'birthTag' => $birth_tag, 'deathTag' => $death_tag];
     }
 
-    private function eventJson(Date $date, Place $place, string $gedcom = ''): array|null
+    private function eventJson(Date $date, Place $place, string $gedcom = '', string|null|false $tag = false): array|null
     {
         $date_json  = $this->dateJson($date, $gedcom);
         $place_json = $this->placeJson($place, null, null);
@@ -849,7 +876,8 @@ trait JsonBuilders
             return null;
         }
 
-        return ['date' => $date_json, 'place' => $place_json];
+        // $tag nur bei Geburt und Tod einer Person (ab Stufe 51): das Ereignis, aus dem das Datum stammt
+        return ['date' => $date_json, 'place' => $place_json] + ($tag === false ? [] : ['tag' => $tag]);
     }
 
     private const CALENDAR_NAMES = [

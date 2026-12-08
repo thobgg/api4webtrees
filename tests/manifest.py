@@ -53,12 +53,20 @@ ROUTEN = [
      "`user.language`: the language the signed-in user chose under “My account” (`de`, `en-GB` …; empty for visitors "
      "and without a choice of their own), so a client can start in it. From level 48 each tree has `formatText`: `markdown` when webtrees shows the "
      "notes and other texts of this tree as Markdown (webtrees' default), empty for plain text – a client can show and "
-     "print them the same way.", [], None),
+     "print them the same way. From level 51 each tree has `updated`: when the tree was last changed (ISO 8601; from the header the day only), like "
+     "“last updated” in webtrees' statistics – the last accepted change, else the date in the GEDCOM header; `null` "
+     "if there is neither.", [], None),
     ("get", "Individuals", True, 1, "visitor",
      "List of individuals, sorted by name, 50 per page. `q` filters by name – every name of a person, including "
      "married names and the nickname (`2 NICK`); with `scope=all` the words may appear anywhere in the visible data "
-     "(place, year, occupation …).",
-     [P("q", "Search words"), P("page", "Page, from 1", "integer"), P("scope", "`all`: search all visible data")], None),
+     "(place, year, occupation …). From level 51 `surnames=1` answers with the surnames instead (`total` and `surnames`, "
+     "each with `surname` and `count`; main name only, and only individuals whose name the user may see – for an index "
+     "of names without loading everyone), and `surname` lists the individuals with exactly this surname (empty: no "
+     "surname). Also from level 51, in every individual summary `birth.tag` and `death.tag` name the event the date "
+     "comes from (`BIRT`, else `CHR`, `BAPM`; `DEAT`, else `BURI`, `CREM`), so a client can write “baptised” instead "
+     "of “born”.",
+     [P("q", "Search words"), P("page", "Page, from 1", "integer"), P("scope", "`all`: search all visible data"),
+      P("surnames", "`1`: surnames with counts instead of individuals"), P("surname", "Only individuals with this surname")], None),
     ("get", "Individual", True, 1, "visitor",
      "One individual with facts, parent/spouse/step families, media and – with `relativeTo` – the relationship "
      "to another individual. From level 28 each fact has `pending` (`true`: a change waiting for approval, visible only "
@@ -601,6 +609,7 @@ def falkenrath_aufrufe():
     b = "falkenrath"
     personen = ["I1", "I2", "I21", "I22", "I54", "I130", "I206"] + [f"I{n}" for n in range(3, 60, 4)]
     aufrufe = [("Individuals", b, {}), ("Individuals", b, {"page": 2}), ("Individuals", b, {"q": "Falkenrath"}),
+               ("Individuals", b, {"surnames": 1}), ("Individuals", b, {"surname": "Falkenrath"}),
                ("Individuals", b, {"q": "Bienenbüttel", "scope": "all"})]
     for x in personen:
         aufrufe += [("Individual", b, {"xref": x}), ("Individual", b, {"xref": x, "relativeTo": "I21"}),

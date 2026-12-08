@@ -86,7 +86,7 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
     // unter diesem Namen liegen bei Bestandsinstallationen noch die Einstellungen (siehe boot()).
     public const string OLD_MODULE_NAME = '_webtreesand-api_';
     // Was welche Stufe gebracht hat, steht in docs/API.md (Spalte "since") und in CHANGELOG.md.
-    public const int    API_VERSION = 50;
+    public const int    API_VERSION = 51;
 
     /** Benutzereinstellung je Baum: die Merkliste als Liste von Personenkennungen. */
     private const string BOOKMARKS_PREF = 'api4webtrees_bookmarks';
@@ -269,7 +269,7 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
 
     public function customModuleVersion(): string
     {
-        return '1.31.0';
+        return '1.32.0';
     }
 
     public function customModuleLatestVersionUrl(): string
@@ -566,5 +566,36 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
     private function lastChangeId(Tree $tree): int
     {
         return (int) DB::table('change')->where('gedcom_id', '=', $tree->id())->max('change_id');
+    }
+
+    /**
+     * Ab Stufe 51: wann der Stammbaum zuletzt geaendert wurde - wie "zuletzt aktualisiert" in der Statistik von webtrees
+     * (Statistics::gedcomUpdated()): die letzte angenommene Aenderung, sonst das Datum im Kopf der GEDCOM-Datei. webtrees
+     * zeigt es jedem, der den Stammbaum sieht. ISO 8601, aus dem Kopf der Datei nur der Tag; null, wenn es keins von beiden gibt.
+     */
+    private function treeUpdated(Tree $tree): string|null
+    {
+        $time = DB::table('change')
+            ->where('gedcom_id', '=', $tree->id())
+            ->where('status', '=', 'accepted')
+            ->orderBy('change_id', 'DESC')
+            ->value('change_time');
+
+        if (is_string($time)) {
+            return Registry::timestampFactory()->fromString($time)->format('c');
+        }
+
+        $head = Registry::headerFactory()->make('HEAD', $tree);
+        $fact = $head instanceof \Fisharebest\Webtrees\Header ? $head->facts(['DATE'])->first() : null;
+
+        if ($fact instanceof \Fisharebest\Webtrees\Fact) {
+            try {
+                return Registry::timestampFactory()->fromString($fact->value(), 'j M Y')->format('Y-m-d');
+            } catch (\InvalidArgumentException) {
+                // Datum im Kopf unlesbar
+            }
+        }
+
+        return null;
     }
 }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.32.0 – unreleased
+**Level 51 – surnames with counts, when the tree was last changed, where birth and death dates come from.**
+No new route, only fields and parameters. `GET Individuals` with `surnames=1` answers with `total` and `surnames` (each
+`surname` and `count`; main name only, and only individuals whose name the user may see), with `surname` it lists the
+individuals of exactly this surname. `GET Info` names per tree `updated`, the time of the last accepted change, else the
+date in the GEDCOM header – what webtrees shows as “last updated”. In every individual summary `birth.tag` and
+`death.tag` name the event the date comes from (`BIRT`, else `CHR`, `BAPM`; `DEAT`, else `BURI`, `CREM`). Without the
+new parameters nothing changes for existing clients.
+
 ## 1.31.0 – 2026-12-07
 **Level 48 to 50 – further names, every kind of event, cause and age, relationship to parents, nickname when adding, part of the tree as GEDCOM.**
 Level 49: `POST AddIndividual` accepts `nickname`, written as `2 NICK` below the name like webtrees' own form does.

@@ -152,6 +152,8 @@ trait ReadActions
                 'formatText'  => $tree->getPreference('FORMAT_TEXT'),
                 // Anderer Wert als beim letzten Mal = neu laden (siehe lastChangeId())
                 'lastChange'  => $this->lastChangeId($tree),
+                // Ab Stufe 51: wann der Stammbaum zuletzt geaendert wurde, wie "zuletzt aktualisiert" in webtrees
+                'updated'     => $this->treeUpdated($tree),
             ];
         }
 
@@ -187,11 +189,60 @@ trait ReadActions
      * &scope=all: die Suchworte muessen nicht im Namen stehen, sondern irgendwo in den sichtbaren Angaben der Person
      * (Ort, Jahr, Beruf ...) - "Huber Wien" findet die Hubers mit Wien in Geburt, Wohnort usw.
      */
+    private function surnameCounts(Tree $tree): array
+    {
+        // Gezaehlt wird der Hauptname (wie die Liste ohne Suchwort) und nur, wessen Namen der Benutzer sehen darf -
+        // der Familienname einer verborgenen Person erscheint nicht, auch nicht als Zahl. Der Name kommt aus dem
+        // Datensatz wie das Feld surname der Person, nicht aus der Namenstabelle: dort steht, was beim Einspielen
+        // sichtbar war.
+        $counts = [];
+        $total  = 0;
+
+        DB::table('individuals')
+            ->join('name', static function (JoinClause $join): void {
+                $join
+                    ->on('name.n_file', '=', 'individuals.i_file')
+                    ->on('name.n_id', '=', 'individuals.i_id');
+            })
+            ->where('i_file', '=', $tree->id())
+            ->where('n_num', '=', 0)
+            ->orderBy('i_id')
+            ->select(['individuals.*'])
+            ->get()
+            ->map(Registry::individualFactory()->mapper($tree))
+            ->each(function (Individual $individual) use (&$counts, &$total): void {
+                if ($individual->canShowName()) {
+                    $surname          = $this->primarySurname($individual);
+                    $counts[$surname] = ($counts[$surname] ?? 0) + 1;
+                    $total++;
+                }
+            });
+
+        uksort($counts, I18N::comparator());
+
+        $surnames = [];
+
+        foreach ($counts as $surname => $count) {
+            $surnames[] = ['surname' => (string) $surname, 'count' => $count];
+        }
+
+        return ['total' => $total, 'surnames' => $surnames];
+    }
+
     public function getIndividualsAction(ServerRequestInterface $request): ResponseInterface
     {
         $tree  = Validator::attributes($request)->tree();
         $query = trim(Validator::queryParams($request)->string('q', ''));
         $page  = max(1, Validator::queryParams($request)->integer('page', 1));
+
+        // Ab Stufe 51: surnames=1 liefert statt der Personen die Familiennamen mit Anzahl (fuer ein Namensregister),
+        // surname=<Name> die Personen dieses Familiennamens.
+        if (Validator::queryParams($request)->string('surnames', '') === '1') {
+            return response($this->surnameCounts($tree));
+        }
+
+        $surname = Validator::queryParams($request)->string('surname', '');
+        $by_name = array_key_exists('surname', $request->getQueryParams()) && $query === '';
 
         $words  = preg_split('/\s+/', $query, -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $offset = ($page - 1) * self::PAGE_SIZE;
@@ -208,13 +259,22 @@ trait ReadActions
                 })
                 ->where('i_file', '=', $tree->id())
                 ->where('n_num', '=', 0)
+                // Namenstabelle nur als Vorauswahl (auch Zeilen ohne Familiennamen), entschieden wird am Datensatz
+                ->when($by_name, static fn (Builder $q): Builder => $q->where(static fn (Builder $w): Builder => $w
+                    ->whereIn('n_surname', [$surname, '', '@N.N.'])
+                    ->orWhereNull('n_surname')))
                 ->orderBy('n_sort')
                 ->orderBy('i_id')
-                ->offset($offset)
-                ->limit(self::PAGE_SIZE + 1)
+                ->when(!$by_name, static fn (Builder $q): Builder => $q->offset($offset)->limit(self::PAGE_SIZE + 1))
                 ->select(['individuals.*'])
                 ->get()
                 ->map(Registry::individualFactory()->mapper($tree));
+
+            if ($by_name) {
+                $rows = $rows
+                    ->filter(fn (Individual $individual): bool => $individual->canShowName() && $this->primarySurname($individual) === $surname)
+                    ->slice($offset, self::PAGE_SIZE + 1);
+            }
         } elseif (Validator::queryParams($request)->string('scope', '') === 'all') {
             $rows = $this->searchAllFacts($tree, $words);
 
