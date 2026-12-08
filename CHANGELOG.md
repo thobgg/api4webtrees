@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.32.0 – unreleased
+## 1.32.0 – 2026-12-08
 **Level 51 – surnames with counts, when the tree was last changed, where birth and death dates come from.**
 No new route, only fields and parameters. `GET Individuals` with `surnames=1` answers with `total` and `surnames` (each
 `surname` and `count`; main name only, and only individuals whose name the user may see), with `surname` it lists the
