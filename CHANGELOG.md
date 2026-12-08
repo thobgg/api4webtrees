@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.33.0 – unreleased
+## 1.33.0 – 2026-12-08
 **Level 52 – age and relationship of godparents and witnesses, the event of a citation, notes of a media object.**
 Fields only. Each entry of `associates` names `age` (age at the event, as webtrees words it; null without both dates)
 and `relationships` (to the individual, for a family event to both spouses: `xref` and `name`, e.g. “aunt”; empty when
