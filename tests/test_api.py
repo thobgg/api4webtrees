@@ -761,6 +761,45 @@ class StufeAchtundvierzig(unittest.TestCase):
         self.assertEqual(True, s.post("DeleteRecord", "testbaum", {}, xref=neu["xref"]).json["ok"])
 
 
+class StufeZweiundfuenfzig(unittest.TestCase):
+    """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
+
+    def test_stufe(self):
+        self.assertEqual(52, U.sitzung(None).get("Info").json["api"])
+
+    def test_beteiligte_mit_alter_und_verwandtschaft(self):
+        person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json
+        paten = next(f for f in person["facts"] if f["tag"] == "CHR")["associates"]
+        self.assertTrue(paten)
+        for p in paten:
+            self.assertIn("age", p)
+            self.assertIsInstance(p["relationships"], list)
+            for r in p["relationships"]:
+                self.assertEqual("I1", r["xref"])
+                self.assertTrue(r["name"])
+                self.assertNotIn("<", r["name"])
+        # die Schwester der Mutter bzw. Verwandte: mindestens ein Pate ist mit I1 verwandt und traegt die Bezeichnung von webtrees
+        self.assertTrue(any(p["relationships"] for p in paten))
+        # wer nicht gezeigt werden darf, verraet weder Alter noch Verwandtschaft
+        for rolle in (None, "admin"):
+            for f in U.sitzung(rolle).get("Individual", "testbaum", xref="I1").json.get("facts", []):
+                for p in f.get("associates", []):
+                    if p["private"]:
+                        self.assertIsNone(p["age"])
+                        self.assertEqual([], p["relationships"])
+
+    def test_ereignis_der_fundstelle(self):
+        person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json
+        quellen = [q for f in person["facts"] for q in f.get("sources", [])]
+        mit = [q for q in quellen if q["event"]]
+        self.assertEqual(1, len(mit))
+        self.assertEqual("CHR", mit[0]["event"]["tag"])
+        self.assertTrue(mit[0]["event"]["label"])
+        self.assertTrue(mit[0]["event"]["role"])
+        self.assertNotIn("<", mit[0]["event"]["label"] + mit[0]["event"]["role"])
+        self.assertTrue(all("event" in q for q in quellen))
+
+
 class StufeEinundfuenfzig(unittest.TestCase):
     """Familiennamen mit Anzahl, Personen eines Familiennamens, Stand des Stammbaums, Herkunft von Geburt und Tod."""
 
@@ -795,7 +834,7 @@ class StufeEinundfuenfzig(unittest.TestCase):
     def test_stand_des_stammbaums(self):
         for rolle in (None, "admin"):
             info = U.sitzung(rolle).get("Info").json
-            self.assertEqual(51, info["api"])
+            self.assertGreaterEqual(info["api"], 51)
             baum = next(b for b in info["trees"] if b["name"] == "testbaum")
             self.assertRegex(baum["updated"], r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}|$)")
 
@@ -1106,6 +1145,16 @@ class Ausschnitt(unittest.TestCase):
             r = U.sitzung(rolle).post("MediaCrop", "gedcoml", {"media": "M1", "crop": None}, xref="I2")
             self.assertNotEqual(True, (r.json or {}).get("ok"), rolle)
         s.post("UnlinkMedia", "gedcoml", {"media": "M1"}, xref="I2")
+
+    def test_notizen_am_bild(self):
+        """Stufe 52: die Notizen eines Medienobjekts stehen an jeder seiner Dateien."""
+        s = U.sitzung("admin")
+        objekt = s.get("MediaObject", "gedcoml", xref="M1").json
+        self.assertEqual(["Blick von der Dorfstraße"], objekt.get("files", [{}])[0].get("notes"), objekt)
+        # jede Datei jedes Medienobjekts traegt das Feld, ohne Notiz als leere Liste
+        for person in s.get("Individuals", "gedcoml").json["data"]:
+            for m in s.get("Individual", "gedcoml", xref=person["xref"]).json.get("media", []):
+                self.assertIsInstance(m["notes"], list)
 
     def test_medienobjekt(self):
         """Stufe 40: wer auf einem Bild markiert ist - alle verknuepften Personen mit ihrem Ausschnitt."""

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Api4Webtrees;
 
+use Fisharebest\Webtrees\Age;
 use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\Date;
 use Fisharebest\Webtrees\Elements\RelationIsDescriptor;
@@ -21,7 +22,12 @@ use Fisharebest\Webtrees\PlaceLocation;
 use Fisharebest\Webtrees\Registry;
 use Fisharebest\Webtrees\Repository;
 use Fisharebest\Webtrees\Source;
+use Fisharebest\Webtrees\Module\ModuleChartInterface;
+use Fisharebest\Webtrees\Module\ModuleInterface;
+use Fisharebest\Webtrees\Module\RelationshipsChartModule;
 use Fisharebest\Webtrees\Services\LinkedRecordService;
+use Fisharebest\Webtrees\Services\ModuleService;
+use Fisharebest\Webtrees\Services\RelationshipService;
 use Fisharebest\Webtrees\Tree;
 use Illuminate\Support\Collection;
 
@@ -565,7 +571,7 @@ trait JsonBuilders
     {
         if ($this->shortTag($fact->tag()) === 'ASSO') {
             [, $rest] = array_pad(explode("\n", $fact->gedcom(), 2), 2, '');
-            $entry    = $this->associateJson($fact->value(), $rest === '' ? '' : "\n" . $rest, 1, $tree, true);
+            $entry    = $this->associateJson($fact->value(), $rest === '' ? '' : "\n" . $rest, 1, $tree, true, $fact);
 
             return $entry === null ? [] : [$entry];
         }
@@ -573,7 +579,7 @@ trait JsonBuilders
         $data = [];
 
         foreach (GedcomText::subrecords($fact->gedcom(), 2, '_ASSO') as [$value, $sub]) {
-            $entry = $this->associateJson($value, $sub, 2, $tree, false);
+            $entry = $this->associateJson($value, $sub, 2, $tree, false, $fact);
 
             if ($entry !== null) {
                 $data[] = $entry;
@@ -590,7 +596,7 @@ trait JsonBuilders
      *
      * @return array<string,mixed>|null
      */
-    private function associateJson(string $value, string $sub, int $level, Tree $tree, bool $level1): array|null
+    private function associateJson(string $value, string $sub, int $level, Tree $tree, bool $level1, Fact|null $fact = null): array|null
     {
         if (preg_match('/^@([^@]+)@$/', trim($value), $match) !== 1) {
             return null;
@@ -620,7 +626,56 @@ trait JsonBuilders
             'level1'  => $level1,
             'notes'   => $this->notesFromBlock($sub, $sub_level, $tree),
             'sources' => $this->sourcesFromBlock($sub, $sub_level, $tree),
+            // Ab Stufe 52: Alter beim Ereignis und Verwandtschaft zur Person bzw. zu den Ehepartnern - wie webtrees
+            // es neben Paten und Zeugen zeigt ("32 Jahre", "Tante").
+            'age'           => $private || $fact === null ? null : $this->associateAge($individual, $fact),
+            'relationships' => $private || $fact === null ? [] : $this->associateRelationships($individual, $fact),
         ];
+    }
+
+    /** Alter des Beteiligten am Tag des Ereignisses, in der Sprache der Anfrage; null ohne beide Daten oder bei der Person selbst. */
+    private function associateAge(Individual $individual, Fact $fact): string|null
+    {
+        if ($individual === $fact->record() || !$individual->getBirthDate()->isOK() || !$fact->date()->isOK()) {
+            return null;
+        }
+
+        return (string) new Age($individual->getBirthDate(), $fact->date());
+    }
+
+    /**
+     * Verwandtschaft des Beteiligten: bei einer Person zu ihr, bei einer Familie zu beiden Ehepartnern. Wie in webtrees
+     * nur, wenn das Beziehungs-Diagramm fuer den Betrachter freigegeben ist; Ehepartner, die er nicht sehen darf, fehlen.
+     *
+     * @return array<int,array{xref:string,name:string}>
+     */
+    private function associateRelationships(Individual $individual, Fact $fact): array
+    {
+        $record = $fact->record();
+        $to     = $record instanceof Individual ? [$record] : ($record instanceof Family ? $record->spouses()->all() : []);
+        $chart  = Registry::container()->get(ModuleService::class)
+            ->findByComponent(ModuleChartInterface::class, $individual->tree(), Auth::user())
+            ->first(static fn (ModuleInterface $module): bool => $module instanceof RelationshipsChartModule);
+
+        if ($chart === null) {
+            return [];
+        }
+
+        $data = [];
+
+        foreach ($to as $person) {
+            if ($person === $individual || !$person->canShow()) {
+                continue;
+            }
+
+            $name = Registry::container()->get(RelationshipService::class)->getCloseRelationshipName($person, $individual);
+
+            if ($name !== '') {
+                $data[] = ['xref' => $person->xref(), 'name' => trim(html_entity_decode(strip_tags($name), ENT_QUOTES | ENT_HTML5))];
+            }
+        }
+
+        return $data;
     }
 
     private function visibleXref(Individual|null $individual): string|null
@@ -795,6 +850,18 @@ trait JsonBuilders
     {
         $data = [];
 
+        // Ab Stufe 52: Notizen des Medienobjekts (1 NOTE, Text oder gemeinsame Notiz) - webtrees zeigt sie beim Bild.
+        $notes = [];
+
+        foreach ($media->facts(['NOTE']) as $fact) {
+            $note = $fact->target();
+            $text = $note instanceof Note ? ($note->canShow() ? $note->getNote() : '') : $fact->value();
+
+            if (trim($text) !== '') {
+                $notes[] = $text;
+            }
+        }
+
         foreach ($media->mediaFiles() as $media_file) {
             $is_image = $media_file->isImage();
             $thumb    = $is_image ? $media_file->imageUrl(self::PREVIEW_SIZE, self::PREVIEW_SIZE, 'contain') : null;
@@ -814,6 +881,7 @@ trait JsonBuilders
                 // Art (FORM:TYPE, z. B. photo, document) und Format (jpg, pdf) - ab Stufe 23
                 'type'    => $media_file->type() === '' ? null : $media_file->type(),
                 'format'  => $media_file->format() === '' ? null : $media_file->format(),
+                'notes'   => $notes,
             ];
         }
 
@@ -1209,6 +1277,20 @@ trait JsonBuilders
 
         $notes = $this->notesFromBlock($sub, $sub_level, $tree);
 
+        // Ab Stufe 52: das Ereignis, zu dem die Fundstelle gehoert (3 EVEN, 4 ROLE) - webtrees zeigt "Ereignis: Kindstaufe".
+        $even  = $first('EVEN');
+        $event = null;
+
+        if ($even !== null && trim($even[0]) !== '') {
+            $plain = static fn (string $html): string => trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5));
+            $role  = trim(GedcomText::subrecords($even[1], $sub_level + 1, 'ROLE')[0][0] ?? '');
+            $event = [
+                'tag'   => trim($even[0]),
+                'label' => $plain(Registry::elementFactory()->make('INDI:SOUR:EVEN')->value(trim($even[0]), $tree)),
+                'role'  => $role === '' ? null : $plain(Registry::elementFactory()->make('INDI:SOUR:EVEN:ROLE')->value($role, $tree)),
+            ];
+        }
+
         $media = [];
         foreach (GedcomText::subrecords($sub, $sub_level, 'OBJE') as [$obje]) {
             if (preg_match('/^@([^@]+)@$/', trim($obje), $obje_match) === 1) {
@@ -1228,6 +1310,7 @@ trait JsonBuilders
             'text'    => implode("\n\n", $texts),
             'notes'   => $notes,
             'media'   => $media,
+            'event'   => $event,
         ];
     }
 

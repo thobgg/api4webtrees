@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.33.0 – unreleased
+**Level 52 – age and relationship of godparents and witnesses, the event of a citation, notes of a media object.**
+Fields only. Each entry of `associates` names `age` (age at the event, as webtrees words it; null without both dates)
+and `relationships` (to the individual, for a family event to both spouses: `xref` and `name`, e.g. “aunt”; empty when
+the relationship chart is not available to the user or the associate is private). A citation names `event` with `tag`,
+`label` and `role` (`3 EVEN`, `4 ROLE`), else null. Every media file carries `notes`, the notes of its media object.
+1.32.0 was tagged but not released; its changes (level 51) are part of this version.
+
 ## 1.32.0 – 2026-12-08
 **Level 51 – surnames with counts, when the tree was last changed, where birth and death dates come from.**
 No new route, only fields and parameters. `GET Individuals` with `surnames=1` answers with `total` and `surnames` (each

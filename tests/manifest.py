@@ -69,7 +69,10 @@ ROUTEN = [
       P("surnames", "`1`: surnames with counts instead of individuals"), P("surname", "Only individuals with this surname")], None),
     ("get", "Individual", True, 1, "visitor",
      "One individual with facts, parent/spouse/step families, media and – with `relativeTo` – the relationship "
-     "to another individual. From level 28 each fact has `pending` (`true`: a change waiting for approval, visible only "
+     "to another individual. From level 52 each entry of a fact's `associates` has `age` (age at the event, null without both "
+     "dates) and `relationships` (`xref` and `name`, to the individual or, for a family event, to both spouses; empty "
+     "when the relationship chart is not available to the user), each citation has `event` (`tag`, `label`, `role` from "
+     "`3 EVEN`/`4 ROLE`, else null) and each media entry `notes`, the notes of the media object. From level 28 each fact has `pending` (`true`: a change waiting for approval, visible only "
      "to users whom webtrees shows pending changes, i.e. editors and moderators) and `sex` is the value the user sees in "
      "the facts, also while a change of sex is pending. From level 38 each media entry has `crop`: the GEDCOM 7 crop "
      "(`2 CROP`) of this link as `{top, left, height, width}` in pixels (a missing value is `null`), else `null` – the "
