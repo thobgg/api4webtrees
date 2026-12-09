@@ -341,6 +341,19 @@ trait PlaceActions
             }
         }
 
+        if (array_key_exists('otherNames', $body)) {
+            if (!is_array($body['otherNames'])) {
+                return $this->error(400, 'invalid-value');
+            }
+            foreach ($body['otherNames'] as $entry) {
+                foreach (['value', 'date', 'lang', 'abbr'] as $field) {
+                    if (!is_array($entry) || GedcomText::looksLikePointer($this->str($entry, $field))) {
+                        return $this->error(400, 'invalid-value');
+                    }
+                }
+            }
+        }
+
         // Uebergeordneter Ort in der _LOC-Hierarchie (ab Stufe 27): Kennung eines sichtbaren _LOC, null/leer loest
         $context   = $this->placeContext($tree);
         $parentLoc = null;
@@ -470,6 +483,41 @@ trait PlaceActions
 
                 return $m[1] . ($short === '' ? '' : "\n2 ABBR " . $short) . $sub;
             }, $rest, 1);
+        }
+
+        // Weitere Namen (frueher, andere Sprache) - ab Stufe 53: alle "1 NAME" nach dem ersten werden ersetzt. Der erste
+        // ist der Name, unter dem der Ort im Baum steht, und bleibt. Bleibt der Wert eines weiteren Namens gleich,
+        // behaelt er seine uebrigen Unterzeilen (Quellen, Notizen); DATE, LANG und ABBR kommen aus dem Auftrag.
+        if (array_key_exists('otherNames', $body)) {
+            $old = array_slice(GedcomText::subrecords($rest, 1, 'NAME'), 1);
+            $new = '';
+            foreach ($body['otherNames'] as $entry) {
+                $value = GedcomText::line($this->str($entry, 'value'));
+                if ($value === '') {
+                    continue;
+                }
+                $sub = '';
+                foreach ($old as $i => $o) {
+                    if (trim($o[0]) === $value) {
+                        $sub = $o[1];
+                        unset($old[$i]);
+                        break;
+                    }
+                }
+                $set = '';
+                foreach (['date' => 'DATE', 'lang' => 'LANG', 'abbr' => 'ABBR'] as $field => $tag) {
+                    if (array_key_exists($field, $entry)) {
+                        $part = GedcomText::line($this->str($entry, $field));
+                        $sub  = GedcomText::replaceSubrecords($sub, 2, $tag, '');
+                        $set .= $part === '' ? '' : "\n2 " . $tag . ' ' . $part;
+                    }
+                }
+                $new .= "\n1 NAME " . $value . $set . $sub;
+            }
+            $n    = 0;
+            $rest = (string) preg_replace_callback('/\n1 NAME(?: [^\n]*)?(?:\n[2-9] [^\n]*)*/', static function (array $m) use (&$n, $new): string {
+                return $n++ === 0 ? $m[0] . $new : '';
+            }, $rest);
         }
 
         // Postleitzahl, Region, Land - vorhandene Schreibweise (POST/_POST) bleibt, neu als _POST

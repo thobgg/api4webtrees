@@ -397,6 +397,19 @@ class Orte(unittest.TestCase):
         s.post("Place", "testbaum", {"name": "Offenbach", "adminId": "", "adminIdType": "INSEE"})
         self.assertEqual([{"value": "06413001", "date": None, "type": "AGS"}], s.get("Place", "testbaum", name="Offenbach").json["location"]["adminIds"])
         self.assertEqual("invalid-value", s.post("Place", "testbaum", {"name": "Offenbach", "adminId": "@I1@", "adminIdType": "AGS"}).json["error"])
+        # Weitere Namen (Stufe 53): der erste Name bleibt, die uebrigen werden ersetzt; Unterzeilen bleiben bei gleichem Wert
+        s.post("Place", "testbaum", {"name": "Offenbach", "otherNames": [{"value": "Ovenbach", "date": "TO 1400"}, {"value": "Offenbach am Main", "date": "FROM 1900", "lang": "de"}]})
+        namen = s.get("Place", "testbaum", name="Offenbach").json["location"]["names"]
+        self.assertEqual(["Offenbach", "Ovenbach", "Offenbach am Main"], [n["value"] for n in namen])
+        self.assertEqual([None, "TO 1400", "FROM 1900"], [n["date"] for n in namen])
+        self.assertEqual("de", namen[2]["lang"])
+        umgebung.sql("UPDATE wt_other SET o_gedcom = REPLACE(o_gedcom, '2 DATE TO 1400', '2 DATE TO 1400' || char(10) || '2 SOUR Urkundenbuch') WHERE o_id = 'L1'")
+        s.post("Place", "testbaum", {"name": "Offenbach", "otherNames": [{"value": "Ovenbach", "date": "TO 1414"}]})
+        ged = umgebung.sql("SELECT o_gedcom FROM wt_other WHERE o_id = 'L1'")[0][0]
+        self.assertIn("1 NAME Ovenbach\n2 DATE TO 1414\n2 SOUR Urkundenbuch", ged); self.assertNotIn("NAME Offenbach am Main", ged); self.assertNotIn("TO 1400", ged)
+        self.assertEqual("invalid-value", s.post("Place", "testbaum", {"name": "Offenbach", "otherNames": [{"value": "@I1@"}]}).json["error"])
+        s.post("Place", "testbaum", {"name": "Offenbach", "otherNames": []})
+        self.assertEqual(["Offenbach"], [n["value"] for n in s.get("Place", "testbaum", name="Offenbach").json["location"]["names"]])
         # Koordinaten entfernen
         s.post("Place", "testbaum", {"name": "Offenbach", "lat": None, "lng": None})
         self.assertIsNone(s.get("Place", "testbaum", name="Offenbach").json["location"]["lat"])
