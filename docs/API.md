@@ -291,13 +291,13 @@ Answer fields: `ok`, `pending`, `xref` – full schema in openapi.json.
 
 ### `GET MediaObject/{tree}`
 
-One media object with its files and everyone linked to it – each visible individual with `factId` and `crop` of their link (GEDCOM 7 `2 CROP`, `{top, left, height, width}` in pixels, or `null`): who is marked where on a photo. `canEdit` tells whether the user may change the media object.
+One media object with its files and everyone linked to it – each visible individual with `factId` and `crop` of their link (GEDCOM 7 `2 CROP`, `{top, left, height, width}` in pixels, or `null`): who is marked where on a photo. `canEdit` tells whether the user may change the media object. From level 53 `families` (`xref`, `name`, `husband`, `wife`) and `sources` (`xref`, `title`) name the families and sources the media object is linked to, as the media page of webtrees does.
 
 | parameter | | |
 |---|---|---|
 | `xref` | required | Media object identifier, e.g. `M45` |
 
-Answer fields: `canEdit`, `files`, `people`, `title`, `xref` – full schema in openapi.json.
+Answer fields: `canEdit`, `families`, `files`, `people`, `sources`, `title`, `xref` – full schema in openapi.json.
 
 ### `POST MyAccount`
 

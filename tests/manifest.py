@@ -276,7 +276,9 @@ ROUTEN = [
     ("get", "MediaObject", True, 40, "visitor",
      "One media object with its files and everyone linked to it – each visible individual with `factId` and `crop` of "
      "their link (GEDCOM 7 `2 CROP`, `{top, left, height, width}` in pixels, or `null`): who is marked where on a photo. "
-     "`canEdit` tells whether the user may change the media object.",
+     "`canEdit` tells whether the user may change the media object. From level 53 `families` (`xref`, `name`, `husband`, "
+     "`wife`) and `sources` (`xref`, `title`) name the families and sources the media object is linked to, as the media "
+     "page of webtrees does.",
      [P("xref", "Media object identifier, e.g. `M45`", pflicht=True)], None),
     ("get", "Portrait", True, 39, "visitor",
      "The main photo of an individual as a square thumbnail of their crop (`2 CROP` at their link to it) – the image itself, "

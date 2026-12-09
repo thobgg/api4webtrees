@@ -9,6 +9,9 @@ removes those of this type. Reading (`adminIds`, level 34) is unchanged.
 `otherNames`, a list of `{value, date?, lang?, abbr?}`, replaces the `1 NAME` lines after the first one – earlier names
 with their period, names in other languages. The first name, under which the place stands in the tree, stays; a further
 name whose value is unchanged keeps its sources and notes. Reading (`names`, level 34) is unchanged.
+`GET MediaObject` also names the `families` (`xref`, `name`, `husband`, `wife`) and `sources` (`xref`, `title`) the media
+object is linked to, as the media page of webtrees does – the page of a parish register belongs to its source, not to
+an individual. Only records the user may see, at most 1000 each.
 
 ## 1.33.0 – 2026-12-08
 **Level 52 – age and relationship of godparents and witnesses, the event of a citation, notes of a media object.**

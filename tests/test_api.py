@@ -1180,6 +1180,17 @@ class Ausschnitt(unittest.TestCase):
             for m in s.get("Individual", "gedcoml", xref=person["xref"]).json.get("media", []):
                 self.assertIsInstance(m["notes"], list)
 
+    def test_medienobjekt_familien_und_quellen(self):
+        """Stufe 53: ein Medienobjekt nennt auch die Familien und Quellen, an denen es haengt."""
+        s = U.sitzung("admin")
+        m1 = s.get("MediaObject", "gedcoml", xref="M1").json
+        self.assertEqual([{"xref": "S1", "title": "Kirchenbuch Bienenbüttel"}], m1["sources"], m1)
+        self.assertEqual([], m1["families"])
+        m2 = s.get("MediaObject", "gedcoml", xref="M2").json
+        self.assertEqual([("F1", "I1", "I2")], [(f["xref"], f["husband"], f["wife"]) for f in m2["families"]], m2)
+        self.assertTrue(m2["families"][0]["name"])
+        self.assertEqual([], m2["sources"])
+
     def test_medienobjekt(self):
         """Stufe 40: wer auf einem Bild markiert ist - alle verknuepften Personen mit ihrem Ausschnitt."""
         s = U.sitzung("admin")

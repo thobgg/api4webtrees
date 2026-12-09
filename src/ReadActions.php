@@ -572,7 +572,8 @@ trait ReadActions
 
     /**
      * Ein Medienobjekt mit seinen Dateien und allen verknuepften Personen, je mit ihrem Ausschnitt (CROP am Verweis):
-     * ?xref=M45 - wer auf einem Bild markiert ist.
+     * ?xref=M45 - wer auf einem Bild markiert ist. Ab Stufe 53 auch die Familien und Quellen, an denen es haengt
+     * (wie die Seite des Medienobjekts in webtrees) - ein Kirchenbuchblatt gehoert zu seiner Quelle, nicht zu einer Person.
      */
     public function getMediaObjectAction(ServerRequestInterface $request): ResponseInterface
     {
@@ -598,12 +599,26 @@ trait ReadActions
             }
         }
 
+        $linked   = Registry::container()->get(LinkedRecordService::class);
+        $families = $linked->linkedFamilies($media)->filter(static fn (Family $f): bool => $f->canShow());
+        $sources  = $linked->linkedSources($media)->filter(static fn (Source $s): bool => $s->canShow());
+
         return response([
-            'xref'    => $media->xref(),
-            'title'   => $this->recordName($media),
-            'canEdit' => $media->canEdit(),
-            'files'   => $this->mediaFilesJson($media),
-            'people'  => $people,
+            'xref'     => $media->xref(),
+            'title'    => $this->recordName($media),
+            'canEdit'  => $media->canEdit(),
+            'files'    => $this->mediaFilesJson($media),
+            'people'   => $people,
+            'families' => $families->take(self::LINKED_RECORDS_LIMIT)->map(fn (Family $f): array => [
+                'xref'    => $f->xref(),
+                'name'    => $this->recordName($f),
+                'husband' => $f->husband() instanceof Individual && $f->husband()->canShowName() ? $f->husband()->xref() : null,
+                'wife'    => $f->wife() instanceof Individual && $f->wife()->canShowName() ? $f->wife()->xref() : null,
+            ])->values()->all(),
+            'sources'  => $sources->take(self::LINKED_RECORDS_LIMIT)->map(fn (Source $s): array => [
+                'xref'  => $s->xref(),
+                'title' => $this->recordName($s),
+            ])->values()->all(),
         ]);
     }
 
