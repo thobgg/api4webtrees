@@ -1,7 +1,7 @@
 # Changelog
 
-## 1.34.0 – unreleased
-**Level 53 – administrative identifier and further names of a place can be written.**
+## 1.34.0 – 2026-12-09
+**Level 53 – administrative identifier and further names of a place can be written; a media object names its families and sources.**
 Fields only. `POST Place` accepts `adminId` with `adminIdType` and writes the GEDCOM-L line `1 _AIDN` with `2 TYPE`
 (German AGS, French INSEE code …) in the `_LOC` record. Only the value of the latest identifier of this type changes; its
 date and sources and identifiers of other types stay. Without one of this type a new one is added, an empty `adminId`
