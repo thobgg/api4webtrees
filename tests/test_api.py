@@ -386,6 +386,17 @@ class Orte(unittest.TestCase):
         self.assertEqual(("63067", "Hessen", "Deutschland"), (loc["postalCode"], loc["region"], loc["country"]))
         ged = umgebung.sql("SELECT o_gedcom FROM wt_other WHERE o_id = 'L1'")[0][0]
         self.assertIn("1 POST 63067", ged); self.assertIn("1 _CTRY Deutschland", ged); self.assertNotIn("_POST", ged)
+        # Amtliche Kennung (Stufe 53): neu mit Art, zweite Art daneben, Wert aendern, eine Art entfernen
+        self.assertEqual(True, s.post("Place", "testbaum", {"name": "Offenbach", "adminId": "06413000", "adminIdType": "AGS"}).json["ok"])
+        s.post("Place", "testbaum", {"name": "Offenbach", "adminId": "75056", "adminIdType": "INSEE"})
+        self.assertEqual([{"value": "06413000", "date": None, "type": "AGS"}, {"value": "75056", "date": None, "type": "INSEE"}],
+                         s.get("Place", "testbaum", name="Offenbach").json["location"]["adminIds"])
+        s.post("Place", "testbaum", {"name": "Offenbach", "adminId": "06413001", "adminIdType": "ags"})
+        ged = umgebung.sql("SELECT o_gedcom FROM wt_other WHERE o_id = 'L1'")[0][0]
+        self.assertIn("1 _AIDN 06413001\n2 TYPE AGS", ged); self.assertIn("1 _AIDN 75056\n2 TYPE INSEE", ged); self.assertNotIn("06413000", ged)
+        s.post("Place", "testbaum", {"name": "Offenbach", "adminId": "", "adminIdType": "INSEE"})
+        self.assertEqual([{"value": "06413001", "date": None, "type": "AGS"}], s.get("Place", "testbaum", name="Offenbach").json["location"]["adminIds"])
+        self.assertEqual("invalid-value", s.post("Place", "testbaum", {"name": "Offenbach", "adminId": "@I1@", "adminIdType": "AGS"}).json["error"])
         # Koordinaten entfernen
         s.post("Place", "testbaum", {"name": "Offenbach", "lat": None, "lng": None})
         self.assertIsNone(s.get("Place", "testbaum", name="Offenbach").json["location"]["lat"])
@@ -765,7 +776,7 @@ class StufeZweiundfuenfzig(unittest.TestCase):
     """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
 
     def test_stufe(self):
-        self.assertEqual(52, U.sitzung(None).get("Info").json["api"])
+        self.assertEqual(53, U.sitzung(None).get("Info").json["api"])
 
     def test_beteiligte_mit_alter_und_verwandtschaft(self):
         person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json

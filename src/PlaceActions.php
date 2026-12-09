@@ -335,7 +335,7 @@ trait PlaceActions
             return $this->error(403, 'not-editable');
         }
 
-        foreach (['gov', 'note', 'postalCode', 'region', 'country', 'shortName', 'type'] as $field) {
+        foreach (['gov', 'note', 'postalCode', 'region', 'country', 'shortName', 'type', 'adminId', 'adminIdType'] as $field) {
             if (GedcomText::looksLikePointer($this->str($body, $field))) {
                 return $this->error(400, 'invalid-value');
             }
@@ -484,6 +484,30 @@ trait PlaceActions
                     $rest = GedcomText::replaceSubrecords($rest, 1, $t, '');
                 }
                 $rest .= $value === '' ? '' : "\n1 " . $tag . ' ' . $value;
+            }
+        }
+
+        // Amtliche Kennung (1 _AIDN mit 2 TYPE: AGS, INSEE ...) - ab Stufe 53. GEDCOM-L erlaubt mehrere Kennungen mit Art,
+        // Datum und Quelle; geaendert wird nur der Wert der juengsten Kennung dieser Art, ihre Unterzeilen und alle anderen
+        // Kennungen bleiben. Gibt es keine dieser Art, kommt eine neue dazu. Leer entfernt die Kennungen dieser Art.
+        if (array_key_exists('adminId', $body)) {
+            $adminId   = GedcomText::line($this->str($body, 'adminId'));
+            $adminType = GedcomText::line($this->str($body, 'adminIdType'));
+            $ids       = GedcomText::subrecords($rest, 1, '_AIDN');
+            $rest      = GedcomText::replaceSubrecords($rest, 1, '_AIDN', '');
+            $same      = static fn (array $id): bool => strcasecmp(trim(GedcomText::subrecords($id[1], 2, 'TYPE')[0][0] ?? ''), $adminType) === 0;
+            $latest    = null;
+            foreach ($ids as $i => $id) {
+                $latest = $same($id) ? $i : $latest;
+            }
+            foreach ($ids as $i => $id) {
+                if ($same($id) && $adminId === '') {
+                    continue;
+                }
+                $rest .= "\n1 _AIDN " . ($i === $latest ? $adminId : $id[0]) . $id[1];
+            }
+            if ($adminId !== '' && $latest === null) {
+                $rest .= "\n1 _AIDN " . $adminId . ($adminType === '' ? '' : "\n2 TYPE " . $adminType);
             }
         }
 
