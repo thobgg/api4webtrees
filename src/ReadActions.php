@@ -311,6 +311,103 @@ trait ReadActions
     }
 
     /**
+     * Familienliste (ab Stufe 56): ?page=<n>[&surname=<Name>] - wie die Liste "Familien" von webtrees.
+     *
+     * Ohne surname alle Familien, nach dem Namen des Mannes, dann der Frau (Familien ohne Mann stehen vorn).
+     * Mit surname die Partnerfamilien der Personen dieses Familiennamens - dieselbe Auswahl wie Individuals?surname=
+     * (Hauptname, nur wessen Namen der Benutzer sehen darf); eine Familie erscheint also, wenn Mann oder Frau so heisst.
+     * Je Familie beide Partner als Kurzfassung, die Heirat und die Zahl der Kinder, die der Benutzer sehen darf.
+     */
+    public function getFamiliesAction(ServerRequestInterface $request): ResponseInterface
+    {
+        $tree    = Validator::attributes($request)->tree();
+        $page    = max(1, Validator::queryParams($request)->integer('page', 1));
+        $offset  = ($page - 1) * self::PAGE_SIZE;
+        $surname = Validator::queryParams($request)->string('surname', '');
+
+        if (array_key_exists('surname', $request->getQueryParams())) {
+            $found = [];
+
+            DB::table('individuals')
+                ->join('name', static function (JoinClause $join): void {
+                    $join
+                        ->on('name.n_file', '=', 'individuals.i_file')
+                        ->on('name.n_id', '=', 'individuals.i_id');
+                })
+                ->where('i_file', '=', $tree->id())
+                ->where('n_num', '=', 0)
+                // Namenstabelle nur als Vorauswahl, entschieden wird am Datensatz - wie in getIndividualsAction()
+                ->where(static fn (Builder $w): Builder => $w
+                    ->whereIn('n_surname', [$surname, '', '@N.N.'])
+                    ->orWhereNull('n_surname'))
+                ->orderBy('n_sort')
+                ->orderBy('i_id')
+                ->select(['individuals.*'])
+                ->get()
+                ->map(Registry::individualFactory()->mapper($tree))
+                ->filter(fn (Individual $individual): bool => $individual->canShowName() && $this->primarySurname($individual) === $surname)
+                ->each(static function (Individual $individual) use (&$found): void {
+                    foreach ($individual->spouseFamilies() as $family) {
+                        $found[$family->xref()] ??= $family;
+                    }
+                });
+
+            $rows = (new Collection(array_values($found)))->slice($offset, self::PAGE_SIZE + 1);
+        } else {
+            // Eine Zeile mehr holen, um zu wissen, ob es eine weitere Seite gibt.
+            $rows = DB::table('families')
+                ->leftJoin('name AS husb', static function (JoinClause $join): void {
+                    $join
+                        ->on('husb.n_file', '=', 'families.f_file')
+                        ->on('husb.n_id', '=', 'families.f_husb')
+                        ->where('husb.n_num', '=', 0);
+                })
+                ->leftJoin('name AS wife', static function (JoinClause $join): void {
+                    $join
+                        ->on('wife.n_file', '=', 'families.f_file')
+                        ->on('wife.n_id', '=', 'families.f_wife')
+                        ->where('wife.n_num', '=', 0);
+                })
+                ->where('f_file', '=', $tree->id())
+                ->orderBy('husb.n_sort')
+                ->orderBy('wife.n_sort')
+                ->orderBy('f_id')
+                ->offset($offset)
+                ->limit(self::PAGE_SIZE + 1)
+                ->select(['families.*'])
+                ->get()
+                ->map(Registry::familyFactory()->mapper($tree));
+        }
+
+        $has_more = $rows->count() > self::PAGE_SIZE;
+        $data     = [];
+
+        foreach ($rows->slice(0, self::PAGE_SIZE) as $family) {
+            if (!$family->canShow()) {
+                continue;
+            }
+
+            $husband = $family->husband();
+            $wife    = $family->wife();
+            $data[]  = [
+                'xref'          => $family->xref(),
+                'name'          => $this->recordName($family),
+                'url'           => $family->url(),
+                'husband'       => $husband instanceof Individual ? $this->personSummary($husband) : null,
+                'wife'          => $wife instanceof Individual ? $this->personSummary($wife) : null,
+                'marriage'      => $this->eventJson($family->getMarriageDate(), $family->getMarriagePlace()),
+                'childrenCount' => $family->children()->count(),
+            ];
+        }
+
+        return response([
+            'page'     => $page,
+            'nextPage' => $has_more ? $page + 1 : null,
+            'data'     => $data,
+        ]);
+    }
+
+    /**
      * Personen, deren Name jedes Suchwort enthaelt, nach Namen sortiert - wie die Namenssuche von webtrees (alle Namen
      * einer Person, auch Ehe- und Zweitnamen), zusaetzlich mit dem Spitznamen aus "2 NICK": "Piet" findet Pieter Bakker
      * auch dann, wenn der Spitzname nur als NICK unter dem Namen steht und nicht im Namen selbst. Der Namensindex von

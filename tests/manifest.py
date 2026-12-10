@@ -52,6 +52,13 @@ ROUTEN = [
      "of “born”.",
      [P("q", "Search words"), P("page", "Page, from 1", "integer"), P("scope", "`all`: search all visible data"),
       P("surnames", "`1`: surnames with counts instead of individuals"), P("surname", "Only individuals with this surname")], None),
+    ("get", "Families", True, 56, "visitor",
+     "List of families like the webtrees list “Families”, 50 per page: both spouses as individual summaries, the "
+     "marriage and the number of children. Without `surname` all families, sorted by the husband's name, then the "
+     "wife's (families without a husband first). With `surname` the families in which the husband or the wife has "
+     "this surname – the same choice of individuals as `Individuals?surname=`. A page can hold fewer than 50 "
+     "entries, because families the viewer may not see are left out; `nextPage` is `null` on the last page.",
+     [P("page", "Page, from 1", "integer"), P("surname", "Only families of individuals with this surname")], None),
     ("get", "Individual", True, 1, "visitor",
      "One individual with facts, parent/spouse/step families, media and – with `relativeTo` – the relationship "
      "to another individual. A further name is an ordinary `NAME` "
@@ -398,6 +405,11 @@ FELDER = {
          "is compared to the one before, by the rule of the chart (birth, else baptism; twins: less than two days "
          "apart, both dates with a day); `null` for other steps, without dates or when the dates overlap."),
     ] + PERSON,
+    ("get", "Families"): [
+        ("data[].marriage", None, "Date and place of the marriage, `null` without one. `date.jd` and the spouses' "
+         "`birth.date.jd` let a client work out the age at marriage."),
+        ("data[].childrenCount", None, "The children of the family the viewer may see."),
+    ] + PERSON,
     ("get", "Sources"): [
         ("sources[].repositories", 55, "All repositories of the source as `{xref, name, callNumber}`, only those the "
          "viewer may see; `repository` and `callNumber` name only the first."),
@@ -701,6 +713,7 @@ def falkenrath_aufrufe():
     b = "falkenrath"
     personen = ["I1", "I2", "I21", "I22", "I54", "I130", "I206"] + [f"I{n}" for n in range(3, 60, 4)]
     aufrufe = [("Relationship", b, {"xref1": "I147", "xref2": "I130", "recursion": 99}),
+               ("Families", b, {}), ("Families", b, {"page": 2}), ("Families", b, {"surname": "Falkenrath"}),
                ("Individuals", b, {}), ("Individuals", b, {"page": 2}), ("Individuals", b, {"q": "Falkenrath"}),
                ("Individuals", b, {"surnames": 1}), ("Individuals", b, {"surname": "Falkenrath"}),
                ("Individuals", b, {"q": "Bienenbüttel", "scope": "all"})]

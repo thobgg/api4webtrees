@@ -60,6 +60,9 @@ def leseaufrufe(baum="testbaum"):
         aufrufe.append(("Individuals", baum, {"q": q}))
         aufrufe.append(("Individuals", baum, {"q": q, "scope": "all"}))
     aufrufe.append(("Individuals", baum, {"surnames": 1}))
+    aufrufe.append(("Families", baum, {}))
+    for name in ["Offen", "Markerlebend", "Markername", ""]:
+        aufrufe.append(("Families", baum, {"surname": name}))
     for name in ["Offen", "Markerlebend", "Markername", ""]:
         aufrufe.append(("Individuals", baum, {"surname": name}))
     for x in personen:
@@ -640,6 +643,29 @@ class StufeDreissig(unittest.TestCase):
         finally:
             umgebung.wt("tree-setting", "testbaum", "RELATIONSHIP_RECURSION", "99")
 
+    def test_familienliste(self):
+        """Families (Stufe 56): alle Familien oder die eines Familiennamens, mit Partnern, Heirat und Kinderzahl."""
+        s = U.sitzung("admin")
+        alle = s.get("Families", "testbaum").json
+        self.assertEqual((1, None), (alle["page"], alle["nextPage"]))
+        nach = {f["xref"]: f for f in alle["data"]}
+        self.assertTrue({"F1", "F2"} <= set(nach), list(nach))
+        f1 = nach["F1"]
+        self.assertEqual(("I1", "I2", 1828, 2), (f1["husband"]["xref"], f1["wife"]["xref"], f1["marriage"]["date"]["year"], f1["childrenCount"]))
+        self.assertTrue(f1["marriage"]["date"]["jd"] > 0 and f1["husband"]["birth"]["date"]["jd"] > 0, "fuer das Alter bei der Heirat")
+        self.assertEqual(("I4", None), (nach["F2"]["husband"]["xref"], nach["F2"]["wife"]))
+        offen = [f["xref"] for f in s.get("Families", "testbaum", surname="Offen").json["data"]]
+        self.assertTrue({"F1", "F2"} <= set(offen), offen)
+        self.assertEqual([], s.get("Families", "testbaum", surname="Gibtesnicht").json["data"])
+        self.assertEqual([], s.get("Families", "testbaum", page=99).json["data"])
+        # I3 (Markerlebend) ist Kind in F2, nicht Partner: unter seinem Namen steht keine Familie
+        self.assertNotIn("F2", [f["xref"] for f in s.get("Families", "testbaum", surname="Markerlebend").json["data"]])
+        # Besucher: hoechstens, was der Admin sieht, und das vertrauliche Kind I5 zaehlt nicht mit
+        gast = {f["xref"]: f for f in U.sitzung().get("Families", "testbaum").json["data"]}
+        self.assertTrue(set(gast) <= set(nach))
+        if "F1" in gast:
+            self.assertEqual(1, gast["F1"]["childrenCount"], "I5 ist vertraulich")
+
     def test_verwandtschaft_aelter_juenger(self):
         """birthOrder (Stufe 54): bei Geschwistern aelter/juenger wie an der Linie im Diagramm, sonst null."""
         s = U.sitzung("admin")
@@ -839,7 +865,7 @@ class StufeZweiundfuenfzig(unittest.TestCase):
     """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
 
     def test_stufe(self):
-        self.assertEqual(55, U.sitzung(None).get("Info").json["api"])
+        self.assertEqual(56, U.sitzung(None).get("Info").json["api"])
 
     def test_beteiligte_mit_alter_und_verwandtschaft(self):
         person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json

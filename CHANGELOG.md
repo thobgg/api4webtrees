@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.37.0 – not yet released
+**Level 56 – list of families.**
+A route. `GET Families` lists the families like the webtrees list “Families”, 50 per page: both spouses as individual
+summaries, the marriage and the number of children the viewer may see. `surname` limits it to the families in which
+the husband or the wife has this surname, the same choice as `Individuals?surname=`. The age at marriage is not part of
+the answer; a client works it out from `birth.date.jd` of a spouse and `marriage.date.jd`.
+
 ## 1.36.0 – not yet released
 **Level 55 – a single repository; a source names all its repositories.**
 A route and a field. `GET Repository` returns one repository (archive): name, address, phone, e-mail, web address,
