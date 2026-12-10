@@ -75,6 +75,8 @@ def leseaufrufe(baum="testbaum"):
         ]
     for f in ["F1", "F2"]:
         aufrufe.append(("Family", baum, {"xref": f}))
+    for x in personen + ["F1", "F2", "S1", "S2", "R1", "N1"]:
+        aufrufe.append(("Gedcom", baum, {"xref": x}))
     aufrufe.append(("Sources", baum, {}))
     aufrufe.append(("Repositories", baum, {}))
     aufrufe.append(("Repository", baum, {"xref": "R1"}))
@@ -829,6 +831,36 @@ class StufeDreissig(unittest.TestCase):
         for falsch in ({"view": "week"}, {"month": 13}, {"year": 0}, {"month": 2, "day": 30, "year": 2026}, {"of": "x"}, {"sex": "X"}):
             self.assertEqual("invalid-value", s.get("Calendar", "testbaum", **falsch).json["error"], falsch)
 
+    def test_gedcom_ansehen(self):
+        """Gedcom (Stufe 60): der GEDCOM-Text eines Datensatzes, vom Kern fuer den Benutzer gefiltert."""
+        s = U.sitzung("admin")
+        baum = umgebung.sql("SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum'")[0][0]
+        for xref, art, tabelle in (("I1", "INDI", "wt_individuals WHERE i_id"), ("F1", "FAM", "wt_families WHERE f_id"),
+                                   ("S1", "SOUR", "wt_sources WHERE s_id")):
+            a = s.get("Gedcom", "testbaum", xref=xref).json
+            self.assertEqual((xref, art, True), (a["xref"], a["type"], a["canEdit"]), a)
+            spalte = tabelle[3] + "_gedcom"
+            roh = umgebung.sql(f"SELECT {spalte} FROM {tabelle} = ? AND {tabelle[3]}_file = ?", xref, baum)[0][0]
+            self.assertEqual(roh.strip(), a["gedcom"].strip(), "der Verwalter sieht den ganzen Datensatz")
+        self.assertEqual("not-found", s.get("Gedcom", "testbaum", xref="X999").json["error"])
+        # Wie im Kern: Verwalter der Website immer, wer bearbeiten darf nur mit der Baumeinstellung, sonst niemand
+        zeigt = lambda wer: [t for t in U.sitzung(wer).get("Info").json["trees"] if t["name"] == "testbaum"][0]["showGedcom"]  # noqa: E731
+        self.assertEqual([True, False, False, False], [zeigt(w) for w in ("admin", "bearbeiter", "mitglied", None)])
+        for wer in ("bearbeiter", "mitglied", None):
+            self.assertEqual("gedcom-hidden", U.sitzung(wer).get("Gedcom", "testbaum", xref="I1").json["error"], wer)
+        self.assertEqual("private", U.sitzung(None).get("Gedcom", "testbaum", xref="F1").json["error"])
+        umgebung.sql("REPLACE INTO wt_gedcom_setting (gedcom_id, setting_name, setting_value) VALUES (?, 'SHOW_GEDCOM_RECORD', '1')", baum)
+        try:
+            self.assertEqual([True, True, False, False], [zeigt(w) for w in ("admin", "bearbeiter", "mitglied", None)])
+            for wer in ("mitglied", None):
+                self.assertEqual("gedcom-hidden", U.sitzung(wer).get("Gedcom", "testbaum", xref="I1").json["error"], wer)
+            voll = s.get("Gedcom", "testbaum", xref="I1").json["gedcom"]
+            a = U.sitzung("bearbeiter").get("Gedcom", "testbaum", xref="I1").json
+            self.assertTrue(a["gedcom"].startswith("0 @I1@ INDI"), a)
+            self.assertTrue(set(a["gedcom"].split("\n")) <= set(voll.split("\n")), "nur Zeilen des Datensatzes, vom Kern gefiltert")
+        finally:
+            umgebung.sql("DELETE FROM wt_gedcom_setting WHERE gedcom_id = ? AND setting_name = 'SHOW_GEDCOM_RECORD'", baum)
+
     def test_gemeinsame_notizen(self):
         """Notes und Note (Stufe 57): Liste mit Zahl der Verweise, einzelne Notiz mit Text und Verweisen."""
         s = U.sitzung("admin")
@@ -1055,7 +1087,7 @@ class StufeZweiundfuenfzig(unittest.TestCase):
     """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
 
     def test_stufe(self):
-        self.assertEqual(59, U.sitzung(None).get("Info").json["api"])
+        self.assertEqual(60, U.sitzung(None).get("Info").json["api"])
 
     def test_beteiligte_mit_alter_und_verwandtschaft(self):
         person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json

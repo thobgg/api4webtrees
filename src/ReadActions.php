@@ -158,6 +158,8 @@ trait ReadActions
                 // Ab Stufe 48: wie webtrees Notizen und andere Texte dieses Stammbaums zeigt - 'markdown' (Voreinstellung
                 // von webtrees) oder '' fuer reinen Text (Verwaltung > Stammbaum > Format von Text und Notizen)
                 'formatText'  => $tree->getPreference('FORMAT_TEXT'),
+                // Ab Stufe 60: ob GET Gedcom diesem Benutzer antwortet - wie webtrees selbst den GEDCOM-Text anbietet
+                'showGedcom'  => Auth::isAdmin($user) || $tree->getPreference('SHOW_GEDCOM_RECORD') === '1' && Auth::isEditor($tree, $user),
                 // Anderer Wert als beim letzten Mal = neu laden (siehe lastChangeId())
                 'lastChange'  => $this->lastChangeId($tree),
                 // Ab Stufe 51: wann der Stammbaum zuletzt geaendert wurde, wie "zuletzt aktualisiert" in webtrees
@@ -2027,6 +2029,41 @@ trait ReadActions
             ->all();
 
         return response(['total' => count($notes), 'notes' => $notes]);
+    }
+
+    /**
+     * Der GEDCOM-Text eines Datensatzes zum Ansehen (ab Stufe 60): ?xref=I1 - Person, Familie, Quelle, Archiv, Notiz,
+     * Medienobjekt oder jeder andere Datensatz des Baums.
+     *
+     * Wer ihn bekommt, regelt webtrees: der Kern bietet den GEDCOM-Text ("GEDCOM-Datensatz bearbeiten") Verwaltern
+     * der Website an und, wenn die Baumeinstellung SHOW_GEDCOM_RECORD ("Benutzern erlauben, GEDCOM-Datensaetze zu
+     * sehen") eingeschaltet ist, jedem, der den Datensatz bearbeiten darf. Alle anderen: gedcom-hidden. Der Rohtext
+     * zeigt mehr als die aufbereiteten Felder (Aufgaben, Aenderungsvermerk mit Benutzername).
+     * Gefiltert wird mit privatizeGedcom() des Kerns und der Stufe des Benutzers, so wie webtrees einen Datensatz beim
+     * Export filtert: Zeilen, die der Benutzer nicht sehen darf, und Verweise auf Datensaetze, die er nicht sehen
+     * darf, fehlen. Nur lesend; geschrieben wird weiter ueber die Schreibrouten.
+     */
+    public function getGedcomAction(ServerRequestInterface $request): ResponseInterface
+    {
+        $tree   = Validator::attributes($request)->tree();
+        $record = Registry::gedcomRecordFactory()->make($this->xref($request), $tree);
+        $denied = $this->denyShow($record);
+
+        if ($denied !== null) {
+            return $denied;
+        }
+
+        if (!Auth::isAdmin() && !($tree->getPreference('SHOW_GEDCOM_RECORD') === '1' && $record->canEdit())) {
+            return $this->error(403, 'gedcom-hidden');
+        }
+
+        return response([
+            'xref'    => $record->xref(),
+            'type'    => $record->tag(),
+            'name'    => $this->recordName($record),
+            'canEdit' => $record->canEdit(),
+            'gedcom'  => $record->privatizeGedcom(Auth::accessLevel($tree)),
+        ]);
     }
 
     /**

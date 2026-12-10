@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.41.0 – not yet released
+**Level 60 – the GEDCOM text of a record, for viewing.**
+A route. `GET Gedcom?xref=` returns one record of the tree as GEDCOM text – an individual, family, source, repository,
+shared note, media object or any other record. Who gets it is decided as in webtrees: administrators of the site
+always, and – when the tree preference “Allow users to see raw GEDCOM records” is on – everyone who may edit the
+record; all others get `gedcom-hidden`. `Info.trees[].showGedcom` tells a client in advance. webtrees itself filters
+the text for the viewer, as it does in an export: lines and links to records the viewer may not see are left out.
+Read only – writing stays with the write routes.
+
 ## 1.40.0 – not yet released
 **Level 59 – statistics of the tree.**
 A route. `GET Statistics` returns the numbers of the webtrees chart “Statistics”: individuals by sex and

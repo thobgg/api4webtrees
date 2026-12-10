@@ -93,6 +93,14 @@ ROUTEN = [
      "One shared note with its text and the individuals, families, sources and media objects that refer to it – only "
      "those the viewer may see, at most 1000 each (`moreIndividuals`, `moreFamilies`, `moreSources`, `moreMedia`).",
      [P("xref", "Note identifier, e.g. `N1`", pflicht=True)], None),
+    ("get", "Gedcom", True, 60, "visitor",
+     "The GEDCOM text of one record, for viewing: an individual, family, source, repository, shared note, media object "
+     "or any other record of the tree. Who gets it is decided as in webtrees, which offers the GEDCOM text to "
+     "administrators of the site and – when the tree preference “Allow users to see raw GEDCOM records” is on – to "
+     "everyone who may edit the record; all others get `gedcom-hidden`. `Info.trees[].showGedcom` tells in advance. "
+     "The text is filtered by webtrees for the viewer, as in an export: lines the viewer may not see and links to "
+     "records the viewer may not see are left out. Read only.",
+     [P("xref", "Record identifier, e.g. `I1`, `F1`, `S1`", pflicht=True)], None),
     ("get", "Repository", True, 55, "visitor",
      "One repository (archive): name, address, phone, e-mail, web address, notes and the sources that refer to it, "
      "sorted by title, in the form of `Sources` (at most 1000; `moreSources`).",
@@ -441,6 +449,10 @@ FELDER = {
         ("notes[].counts", None, "`{individuals, families, sources, media}`: the records of the tree that refer to the "
          "note, counted as webtrees' list does – not limited to what the viewer may see (like `uses` in `Sources`)."),
     ],
+    ("get", "Gedcom"): [
+        ("type", None, "The record type as in GEDCOM: `INDI`, `FAM`, `SOUR`, `REPO`, `NOTE`, `OBJE`, `SUBM`, `_LOC` …"),
+        ("gedcom", None, "The record as GEDCOM text, lines separated by `\\n`, starting with the line `0 @xref@ type`."),
+    ],
     ("get", "Note"): [
         ("text", None, "The whole text with line breaks, as stored. `Info.trees[].formatText` tells whether webtrees "
          "shows the texts of the tree as Markdown."),
@@ -485,6 +497,7 @@ FELDER = {
          "visitors and without a choice of their own), so a client can start in it."),
         ("trees[].formatText", 48, "`markdown` when webtrees shows the notes and other texts of this tree as Markdown "
          "(webtrees' default), empty for plain text – a client can show and print them the same way."),
+        ("trees[].showGedcom", 60, "Whether `GET Gedcom` answers this user for this tree."),
         ("trees[].updated", 51, "When the tree was last changed (ISO 8601; from the header the day only), like “last "
          "updated” in webtrees' statistics – the last accepted change, else the date in the GEDCOM header; `null` if "
          "there is neither."),
@@ -723,6 +736,7 @@ def sammeln(u):
         merken("get", "Notes", s.get("Notes", "gedcoml"))
         for n in ("N1", "N2"):
             merken("get", "Note", s.get("Note", "gedcoml", xref=n))
+            merken("get", "Gedcom", s.get("Gedcom", "gedcoml", xref=n))
 
     falkenrath_einspielen()
     for benutzer in (None, "mitglied", "bearbeiter", "verwalter", "admin"):
@@ -796,6 +810,7 @@ def falkenrath_aufrufe():
     aufrufe += [("Calendar", b, {"view": "day", "year": 2026, "month": 6, "day": d}) for d in (1, 15)]
     aufrufe += [("Calendar", b, {"view": "month", "year": 2026, "month": 3, "of": "living", "sex": "F", "events": "BIRT MARR"})]
     aufrufe += [("Statistics", b, {})]
+    aufrufe += [("Gedcom", b, {"xref": x}) for x in ("I1", "I100", "F1", "F50", "S1", "R1", "M1", "M21")]
     aufrufe += [("Sources", b, {}), ("Repositories", b, {}), ("MediaList", b, {}), ("MediaList", b, {"page": 2}),
                 ("Anniversaries", b, {"days": 60}), ("Places", b, {"list": 1}), ("Places", b, {"q": "Bie"}),
                 ("Tasks", b, {}), ("Changes", b, {"limit": 50}), ("Tags", b, {"type": "INDI"}),
