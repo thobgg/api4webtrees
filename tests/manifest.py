@@ -476,6 +476,8 @@ FELDER = {
          "Gregorian or Julian calendar. `deathsByCentury` and `marriagesByCentury` likewise."),
         ("families.averageChildren", None, "Children per family, rounded to two decimals."),
         ("records.total", None, "Individuals, families, media objects, notes, repositories and sources together."),
+        ("records.places", None, "All place levels of the tree, as webtrees counts them (“Offenbach, Hessen” counts "
+         "two) – more than `Places?list=1` shows, which lists only places with events the viewer may see."),
     ],
     ("get", "Sources"): [
         ("sources[].repositories", 55, "All repositories of the source as `{xref, name, callNumber}`, only those the "

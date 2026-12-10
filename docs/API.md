@@ -448,6 +448,7 @@ Answer fields: `events`, `families`, `individuals`, `records` – full schema in
 | `events.birthsByCentury` |  | `{century, label, count}` per century: `century` as a number (19 for 1801–1900), `label` as webtrees names it in the language of the request. Only dates with a year in the Gregorian or Julian calendar. `deathsByCentury` and `marriagesByCentury` likewise. |
 | `families.averageChildren` |  | Children per family, rounded to two decimals. |
 | `records.total` |  | Individuals, families, media objects, notes, repositories and sources together. |
+| `records.places` |  | All place levels of the tree, as webtrees counts them (“Offenbach, Hessen” counts two) – more than `Places?list=1` shows, which lists only places with events the viewer may see. |
 
 ### `GET Bookmarks/{tree}`
 

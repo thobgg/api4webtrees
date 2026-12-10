@@ -16849,7 +16849,8 @@
              "type": "integer"
             },
             "places": {
-             "type": "integer"
+             "type": "integer",
+             "description": "All place levels of the tree, as webtrees counts them (“Offenbach, Hessen” counts two) – more than `Places?list=1` shows, which lists only places with events the viewer may see."
             },
             "repositories": {
              "type": "integer"
@@ -16915,6 +16916,12 @@
       "everywhere": false,
       "since": null,
       "meaning": "Individuals, families, media objects, notes, repositories and sources together."
+     },
+     {
+      "field": "records.places",
+      "everywhere": false,
+      "since": null,
+      "meaning": "All place levels of the tree, as webtrees counts them (“Offenbach, Hessen” counts two) – more than `Places?list=1` shows, which lists only places with events the viewer may see."
      }
     ]
    }

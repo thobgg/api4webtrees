@@ -1,6 +1,9 @@
 # Changelog
 
 ## 1.41.0 – not yet released
+Levels 54 to 60 in one release: seven new read routes, and two fixes for trees imported from Heredis. Everything is
+additive – existing answers keep their fields.
+
 **Level 60 – the GEDCOM text of a record, for viewing.**
 A route. `GET Gedcom?xref=` returns one record of the tree as GEDCOM text – an individual, family, source, repository,
 shared note, media object or any other record. Who gets it is decided as in webtrees: administrators of the site
@@ -9,7 +12,6 @@ record; all others get `gedcom-hidden`. `Info.trees[].showGedcom` tells a client
 the text for the viewer, as it does in an export: lines and links to records the viewer may not see are left out.
 Read only – writing stays with the write routes.
 
-## 1.40.0 – not yet released
 **Level 59 – statistics of the tree.**
 A route. `GET Statistics` returns the numbers of the webtrees chart “Statistics”: individuals by sex and
 living/deceased, births, deaths, marriages and divorces as totals and per century, families and children per family,
@@ -28,7 +30,6 @@ the slashes and shows “Benoit JosephPRUVOST”. `name` now carries the missing
 individuals and in the names of families. The data stay as they are; names in Chinese, Japanese or Korean script are
 not touched.
 
-## 1.39.0 – not yet released
 **Level 58 – calendar: the events of a day, a month or a year.**
 A route. `GET Calendar` answers like the calendar of webtrees and with its functions: `view=day` the anniversaries that
 fall on a day, `view=month` the same for every day of a month (events without a valid day under `day: 0`), `view=year`
@@ -38,20 +39,17 @@ Day and year view return at most 1000 entries. The month view limits each day to
 large tree stays complete to its last day; `perDay` names the full number of every day and `view=day` returns the
 whole day. `total` and `more` tell whether there were more. `Anniversaries` itself is unchanged.
 
-## 1.38.0 – not yet released
 **Level 57 – shared notes.**
 Two routes. `GET Notes` lists the shared notes like the webtrees list “Shared notes”: identifier, first line and how
 many individuals, families, sources and media objects refer to each. `GET Note` returns one note with its whole text
 and the records that refer to it, each kind limited to what the viewer may see and to 1000 entries.
 
-## 1.37.0 – not yet released
 **Level 56 – list of families.**
 A route. `GET Families` lists the families like the webtrees list “Families”, 50 per page: both spouses as individual
 summaries, the marriage and the number of children the viewer may see. `surname` limits it to the families in which
 the husband or the wife has this surname, the same choice as `Individuals?surname=`. The age at marriage is not part of
 the answer; a client works it out from `birth.date.jd` of a spouse and `marriage.date.jd`.
 
-## 1.36.0 – not yet released
 **Level 55 – a single repository; a source names all its repositories.**
 A route and a field. `GET Repository` returns one repository (archive): name, address, phone, e-mail, web address,
 notes and the sources that refer to it, sorted by title and in the form of `Sources` (at most 1000, `moreSources`).
@@ -59,7 +57,6 @@ In `Sources` each source now has `repositories`, as `Source` already did: all it
 callNumber}`. `repository` and `callNumber` still name only the first – so far a client could not tell from the
 list that a source is kept in a second archive.
 
-## 1.35.0 – not yet released
 **Level 54 – all possible relationships between two individuals.**
 A parameter and three fields, no new route. `GET Relationship` with `recursion` (0–99) also finds detours, as “Find all
 possible relationships” in the webtrees chart does: the number of families the search may avoid at the same time. The
