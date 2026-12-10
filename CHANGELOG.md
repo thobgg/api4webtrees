@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.40.0 – not yet released
+**Level 59 – statistics of the tree.**
+A route. `GET Statistics` returns the numbers of the webtrees chart “Statistics”: individuals by sex and
+living/deceased, births, deaths, marriages and divorces as totals and per century, families and children per family,
+records by kind. It counts with webtrees' own counting class and so exactly as the chart does – all records of the
+tree, also those the viewer may not see; no individual is named. The route answers only when the chart is available to
+the user. Not part of it yet: lifespans, the lists of the oldest individuals and largest families, common given names
+and places; the most common surnames come from `Individuals?surnames=1` (level 51).
+
 ## 1.39.0 – not yet released
 **Level 58 – calendar: the events of a day, a month or a year.**
 A route. `GET Calendar` answers like the calendar of webtrees and with its functions: `view=day` the anniversaries that

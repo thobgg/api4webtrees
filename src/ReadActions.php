@@ -19,6 +19,7 @@ use Fisharebest\Webtrees\Individual;
 use Fisharebest\Webtrees\Media;
 use Fisharebest\Webtrees\Module\ModuleChartInterface;
 use Fisharebest\Webtrees\Module\RelationshipsChartModule;
+use Fisharebest\Webtrees\Module\StatisticsChartModule;
 use Fisharebest\Webtrees\Note;
 use Fisharebest\Webtrees\Place;
 use Fisharebest\Webtrees\Module\ModuleInterface;
@@ -26,6 +27,7 @@ use Fisharebest\Webtrees\Registry;
 use Fisharebest\Webtrees\Repository;
 use Fisharebest\Webtrees\GedcomRecord;
 use Fisharebest\Webtrees\Source;
+use Fisharebest\Webtrees\StatisticsData;
 use Fisharebest\Webtrees\Services\CalendarService;
 use Fisharebest\Webtrees\Services\LinkedRecordService;
 use Fisharebest\Webtrees\Services\ModuleService;
@@ -33,6 +35,7 @@ use Fisharebest\Webtrees\Services\PendingChangesService;
 use Fisharebest\Webtrees\Services\RelationshipService;
 use Fisharebest\Webtrees\Services\SearchService;
 use Fisharebest\Webtrees\Services\TreeService;
+use Fisharebest\Webtrees\Services\UserService;
 use Fisharebest\Webtrees\Session;
 use Fisharebest\Webtrees\Site;
 use Fisharebest\Webtrees\Tree;
@@ -98,6 +101,7 @@ use function preg_replace;
 use function preg_split;
 use function response;
 use function rewind;
+use function round;
 use function str_contains;
 use function str_replace;
 use function str_starts_with;
@@ -1142,6 +1146,109 @@ trait ReadActions
             'total' => count($candidates),
             'more'  => count($candidates) > count($data),
         ]);
+    }
+
+    /**
+     * Statistik des Baums (ab Stufe 59): die Zahlen des Diagramms "Statistik" von webtrees - Personen nach Geschlecht
+     * und lebend/verstorben, Geburten, Todesfaelle, Heiraten und Scheidungen (Summe und je Jahrhundert), Familien und
+     * Kinder, Datensaetze je Art.
+     *
+     * Gezaehlt wird mit der Zaehlklasse des Kerns (StatisticsData) und damit wie dort: alle Datensaetze des Baums, auch
+     * die, die der Benutzer nicht sehen darf - Namen oder Daten einzelner Personen nennt die Antwort nicht. Wie im Kern
+     * nur, wenn das Diagramm "Statistik" fuer den Benutzer freigegeben ist (sonst chart-disabled).
+     */
+    public function getStatisticsAction(ServerRequestInterface $request): ResponseInterface
+    {
+        $tree  = Validator::attributes($request)->tree();
+        $chart = Registry::container()->get(ModuleService::class)
+            ->findByComponent(ModuleChartInterface::class, $tree, Auth::user())
+            ->first(static fn ($module): bool => $module instanceof StatisticsChartModule);
+
+        if ($chart === null) {
+            return $this->error(403, 'chart-disabled');
+        }
+
+        $data = new StatisticsData($tree, Registry::container()->get(UserService::class));
+
+        // Das Geschlecht nicht ueber countIndividualsBySex(): die Funktion nimmt in webtrees 2.2 einen Text, in 2.3 ein Enum.
+        $by_sex = DB::table('individuals')
+            ->where('i_file', '=', $tree->id())
+            ->groupBy(['i_sex'])
+            ->selectRaw('i_sex, COUNT(*) AS n')
+            ->pluck('n', 'i_sex');
+
+        $total   = $data->countIndividuals();
+        $males   = (int) ($by_sex['M'] ?? 0);
+        $females = (int) ($by_sex['F'] ?? 0);
+
+        return response([
+            'individuals' => [
+                'total'    => $total,
+                'males'    => $males,
+                'females'  => $females,
+                'unknown'  => max(0, $total - $males - $females),
+                'living'   => $data->countIndividualsLiving(),
+                'deceased' => $data->countIndividualsDeceased(),
+            ],
+            'events' => [
+                'births'             => $data->countIndividualsWithEvents(['BIRT']),
+                'deaths'             => $data->countIndividualsWithEvents(['DEAT']),
+                'marriages'          => $data->countFamiliesWithEvents(['MARR']),
+                'divorces'           => $data->countFamiliesWithEvents(['DIV']),
+                'birthsByCentury'    => $this->eventsByCentury($tree, $data, 'BIRT'),
+                'deathsByCentury'    => $this->eventsByCentury($tree, $data, 'DEAT'),
+                'marriagesByCentury' => $this->eventsByCentury($tree, $data, 'MARR'),
+            ],
+            'families' => [
+                'total'           => $data->countFamilies(),
+                'withoutChildren' => $data->countFamiliesWithNoChildren(),
+                'averageChildren' => round($data->averageChildrenPerFamily(), 2),
+            ],
+            'records' => [
+                'total'        => $data->countAllRecords(),
+                'sources'      => $data->countSources(),
+                'notes'        => $data->countNotes(),
+                'repositories' => $data->countRepositories(),
+                'media'        => $data->countMedia(),
+                'places'       => $data->countAllPlaces(),
+            ],
+        ]);
+    }
+
+    /**
+     * Ereignisse je Jahrhundert: Anzahl und Bezeichnung von StatisticsData::countEventsByCentury(), dazu das Jahrhundert
+     * als Zahl (der Kern nennt nur die uebersetzte Bezeichnung). Die Zahl kommt aus derselben Abfrage wie dort - gleiche
+     * Auswahl, gleiche Reihenfolge -, darum passen beide Listen Zeile fuer Zeile zusammen; wo nicht, bleibt century null.
+     *
+     * @return array<int,array{century:int|null,label:string,count:int}>
+     */
+    private function eventsByCentury(Tree $tree, StatisticsData $data, string $event): array
+    {
+        $rows    = $data->countEventsByCentury($event);
+        $numbers = DB::table('dates')
+            ->where('d_file', '=', $tree->id())
+            ->where('d_fact', '=', $event)
+            ->whereIn('d_type', ['@#DGREGORIAN@', '@#DJULIAN@'])
+            ->where('d_year', '<>', 0)
+            ->selectRaw('ROUND((d_year + 49) / 100, 0) AS century, COUNT(*) AS total')
+            ->groupBy(['century'])
+            ->orderBy('century')
+            ->get()
+            ->map(static fn (object $row): array => [(int) $row->century, (int) $row->total])
+            ->all();
+
+        $same = count($rows) === count($numbers);
+        $out  = [];
+
+        foreach ($rows as $i => [$label, $count]) {
+            $out[] = [
+                'century' => $same && $numbers[$i][1] === (int) $count ? $numbers[$i][0] : null,
+                'label'   => $this->plain((string) $label),
+                'count'   => (int) $count,
+            ];
+        }
+
+        return $out;
     }
 
     /**

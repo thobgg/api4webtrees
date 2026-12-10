@@ -93,6 +93,7 @@ def leseaufrufe(baum="testbaum"):
         ("Calendar", baum, {"view": "year", "year": 1800}),
         ("Calendar", baum, {"view": "year", "year": 1835}),
         ("Calendar", baum, {"view": "year", "year": 1990}),
+        ("Statistics", baum, {}),
         ("Pending", baum, {}),
         ("Tags", baum, {"type": "INDI"}),
         ("Tags", baum, {"type": "FAM"}),
@@ -674,6 +675,42 @@ class StufeDreissig(unittest.TestCase):
         if "F1" in gast:
             self.assertEqual(1, gast["F1"]["childrenCount"], "I5 ist vertraulich")
 
+    def test_statistik(self):
+        """Statistics (Stufe 59): die Zahlen des Diagramms Statistik, gezaehlt wie im Kern."""
+        s = U.sitzung("admin")
+        st = s.get("Statistics", "testbaum").json
+        p = st["individuals"]
+        baum = umgebung.sql("SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum'")[0][0]
+        zahl = lambda sql: umgebung.sql(sql, baum)[0][0]  # noqa: E731
+        self.assertEqual(zahl("SELECT COUNT(*) FROM wt_individuals WHERE i_file = ?"), p["total"])
+        self.assertEqual(p["total"], p["males"] + p["females"] + p["unknown"])
+        self.assertEqual(p["total"], p["living"] + p["deceased"])
+        self.assertEqual(zahl("SELECT COUNT(*) FROM wt_individuals WHERE i_file = ? AND i_sex = 'M'"), p["males"])
+        self.assertTrue(p["males"] >= 3 and p["living"] >= 1 and p["deceased"] >= 3, p)
+        f = st["families"]
+        self.assertEqual(zahl("SELECT COUNT(*) FROM wt_families WHERE f_file = ?"), f["total"])
+        self.assertTrue(0 <= f["withoutChildren"] <= f["total"] and f["averageChildren"] > 0, f)
+        e = st["events"]
+        self.assertTrue(e["births"] >= 5 and e["deaths"] >= 3 and e["marriages"] >= 2, e)
+        jh = {x["century"]: x for x in e["birthsByCentury"]}
+        self.assertTrue({18, 19, 20} <= set(jh), jh)  # I1 1800, I4 1830, I3 1990
+        self.assertTrue(all(x["label"] and x["count"] > 0 for x in e["birthsByCentury"]), e["birthsByCentury"])
+        self.assertTrue(sum(x["count"] for x in e["birthsByCentury"]) <= e["births"])
+        self.assertEqual(sorted(jh), [x["century"] for x in e["birthsByCentury"]], "aufsteigend")
+        r = st["records"]
+        self.assertEqual(r["total"], p["total"] + f["total"] + r["sources"] + r["notes"] + r["repositories"] + r["media"])
+        self.assertEqual(zahl("SELECT COUNT(*) FROM wt_sources WHERE s_file = ?"), r["sources"])
+        # Besucher: dieselben Zahlen wie der Admin - gezaehlt wird wie im Kern der ganze Baum
+        self.assertEqual(st, U.sitzung().get("Statistics", "testbaum").json)
+        # Diagramm abgeschaltet: keine Zahlen
+        umgebung.sql("INSERT INTO wt_module (module_name, status) VALUES ('statistics_chart', 'disabled') "
+                     "ON CONFLICT (module_name) DO UPDATE SET status = 'disabled'")
+        try:
+            self.assertEqual("chart-disabled", U.sitzung("admin").get("Statistics", "testbaum").json["error"])
+        finally:
+            umgebung.sql("UPDATE wt_module SET status = 'enabled' WHERE module_name = 'statistics_chart'")
+        self.assertEqual(st, U.sitzung("admin").get("Statistics", "testbaum").json)
+
     def test_kalender(self):
         """Calendar (Stufe 58): Jahrestage eines Tags und eines Monats, Ereignisse eines Jahres, Filter."""
         s = U.sitzung("admin")
@@ -936,7 +973,7 @@ class StufeZweiundfuenfzig(unittest.TestCase):
     """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
 
     def test_stufe(self):
-        self.assertEqual(58, U.sitzung(None).get("Info").json["api"])
+        self.assertEqual(59, U.sitzung(None).get("Info").json["api"])
 
     def test_beteiligte_mit_alter_und_verwandtschaft(self):
         person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json

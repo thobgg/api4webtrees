@@ -123,6 +123,12 @@ ROUTEN = [
       P("events", "Only these events, e.g. `BIRT MARR DEAT`; default: all except those webtrees leaves out (residence, census, notes …)"),
       P("of", "`living`: only living individuals (families: both spouses); `recent`: only the last 100 years"),
       P("sex", "`M` or `F`: only individuals of this sex")], None),
+    ("get", "Statistics", True, 59, "visitor",
+     "The numbers of the webtrees chart “Statistics”: individuals by sex and living/deceased, births, deaths, "
+     "marriages and divorces (totals and per century), families and children, records by kind. Counted by webtrees' "
+     "own counting class and therefore as there: all records of the tree, also those the viewer may not see – the "
+     "answer names no individual. Only when the chart “Statistics” is available to the user (`chart-disabled` "
+     "otherwise). The most common surnames come from `Individuals?surnames=1`.", [], None),
     ("get", "Bookmarks", True, 11, "member", "The signed-in user's bookmarks in this tree. From level 30 they are webtrees' own favourites "
      "(table `favorite`, block “My favourites” on “My page”): `data` the user's, `treeFavorites` the tree's (set by managers), "
      "each person with `note`. Bookmarks from the old user setting (levels 11–29) are taken over once.", [], None),
@@ -444,6 +450,15 @@ FELDER = {
         ("data[].person", None, "The individual of the event as a short summary, `null` for a family event – then "
          "`couple` holds both spouses."),
         ("month", None, "`null` in the year view; `day` is `null` except in the day view."),
+    ],
+    ("get", "Statistics"): [
+        ("individuals.living", None, "Individuals without a death event, as webtrees counts them; `deceased` the others."),
+        ("events.births", None, "Dated births, as on webtrees' statistics page; `deaths`, `marriages` and `divorces` likewise."),
+        ("events.birthsByCentury", None, "`{century, label, count}` per century: `century` as a number (19 for "
+         "1801–1900), `label` as webtrees names it in the language of the request. Only dates with a year in the "
+         "Gregorian or Julian calendar. `deathsByCentury` and `marriagesByCentury` likewise."),
+        ("families.averageChildren", None, "Children per family, rounded to two decimals."),
+        ("records.total", None, "Individuals, families, media objects, notes, repositories and sources together."),
     ],
     ("get", "Sources"): [
         ("sources[].repositories", 55, "All repositories of the source as `{xref, name, callNumber}`, only those the "
@@ -775,6 +790,7 @@ def falkenrath_aufrufe():
     aufrufe += [("Calendar", b, {"view": "year", "year": j}) for j in (1850, 1900, 1950)]
     aufrufe += [("Calendar", b, {"view": "day", "year": 2026, "month": 6, "day": d}) for d in (1, 15)]
     aufrufe += [("Calendar", b, {"view": "month", "year": 2026, "month": 3, "of": "living", "sex": "F", "events": "BIRT MARR"})]
+    aufrufe += [("Statistics", b, {})]
     aufrufe += [("Sources", b, {}), ("Repositories", b, {}), ("MediaList", b, {}), ("MediaList", b, {"page": 2}),
                 ("Anniversaries", b, {"days": 60}), ("Places", b, {"list": 1}), ("Places", b, {"q": "Bie"}),
                 ("Tasks", b, {}), ("Changes", b, {"limit": 50}), ("Tags", b, {"type": "INDI"}),

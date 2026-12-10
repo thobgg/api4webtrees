@@ -110,6 +110,7 @@ def main(groessen):
                 ("Calendar", baum, {"view": "month", "year": 2026, "month": 6}),
                 ("Calendar", baum, {"view": "month", "year": 2026, "month": 6, "of": "living"}),
                 ("Calendar", baum, {"view": "year", "year": 1900}),
+                ("Statistics", baum, {}),   # Statistik (Stufe 59)
                 ("Places", baum, {"q": ""}),
                 ("Places", baum, {"list": 1}),
                 ("Place", baum, {"name": "Offenbach, Offenbach, Hessen, Deutschland"}),
