@@ -87,6 +87,12 @@ def leseaufrufe(baum="testbaum"):
         ("MediaList", baum, {}),
         ("Bookmarks", baum, {}),
         ("Anniversaries", baum, {"days": 60}),
+        ("Calendar", baum, {"view": "month", "year": 2026, "month": 3}),
+        ("Calendar", baum, {"view": "month", "year": 2026, "month": 4}),
+        ("Calendar", baum, {"view": "day", "year": 2026, "month": 4, "day": 12}),
+        ("Calendar", baum, {"view": "year", "year": 1800}),
+        ("Calendar", baum, {"view": "year", "year": 1835}),
+        ("Calendar", baum, {"view": "year", "year": 1990}),
         ("Pending", baum, {}),
         ("Tags", baum, {"type": "INDI"}),
         ("Tags", baum, {"type": "FAM"}),
@@ -668,6 +674,42 @@ class StufeDreissig(unittest.TestCase):
         if "F1" in gast:
             self.assertEqual(1, gast["F1"]["childrenCount"], "I5 ist vertraulich")
 
+    def test_kalender(self):
+        """Calendar (Stufe 58): Jahrestage eines Tags und eines Monats, Ereignisse eines Jahres, Filter."""
+        s = U.sitzung("admin")
+        kurz = lambda a: [(e["day"], e["xref"], e["tag"], e["years"]) for e in a["data"]]  # noqa: E731
+        # I1: geboren 1 MAR 1800, getauft 3 MAR 1800
+        tag = s.get("Calendar", "testbaum", view="day", year=2026, month=3, day=1).json
+        self.assertEqual(("day", 2026, 3, 1, False), (tag["view"], tag["year"], tag["month"], tag["day"], tag["more"]))
+        self.assertIn((1, "I1", "BIRT", 226), kurz(tag))
+        self.assertTrue(all(e["day"] == 1 for e in tag["data"]), kurz(tag))
+        monat = s.get("Calendar", "testbaum", view="month", year=2026, month=3).json
+        self.assertEqual((3, None, len(monat["data"])), (monat["month"], monat["day"], monat["total"]))
+        self.assertTrue({(1, "I1", "BIRT", 226), (3, "I1", "CHR", 226)} <= set(kurz(monat)), kurz(monat))
+        tage = [e["day"] or 99 for e in monat["data"]]
+        self.assertEqual(sorted(tage), tage, "nach Tag, ohne Tag zuletzt")
+        erster = next(e for e in monat["data"] if (e["xref"], e["tag"]) == ("I1", "BIRT"))
+        self.assertEqual(("I1", [], 1800), (erster["person"]["xref"], erster["couple"], erster["date"]["year"]))
+        # Auswahl der Ereignisse
+        self.assertEqual({"BIRT"}, {e["tag"] for e in s.get("Calendar", "testbaum", view="month", year=2026, month=3, events="BIRT").json["data"]})
+        # Jahr: was 1800 geschah, ohne Jahrestag
+        jahr = s.get("Calendar", "testbaum", view="year", year=1800).json
+        self.assertEqual((None, None), (jahr["month"], jahr["day"]))
+        self.assertTrue({(None, "I1", "BIRT", 0), (None, "I1", "CHR", 0)} <= set(kurz(jahr)), kurz(jahr))
+        self.assertIn(("F1", "MARR"), [(e["xref"], e["tag"]) for e in s.get("Calendar", "testbaum", view="year", year=1828).json["data"]])
+        paar = next(e for e in s.get("Calendar", "testbaum", view="year", year=1828).json["data"] if e["xref"] == "F1")
+        self.assertEqual((None, ["I1", "I2"]), (paar["person"], [p["xref"] for p in paar["couple"]]))
+        # nur Lebende: I3 (geboren 12 APR 1990) lebt, I1 nicht
+        april = s.get("Calendar", "testbaum", view="month", year=2026, month=4, of="living").json
+        self.assertIn((12, "I3", "BIRT", 36), kurz(april))
+        self.assertEqual([], s.get("Calendar", "testbaum", view="month", year=2026, month=3, of="living", events="BIRT CHR").json["data"])
+        self.assertNotIn("I1", [e["xref"] for e in s.get("Calendar", "testbaum", view="month", year=2026, month=3, sex="F").json["data"]])
+        # Besucher sehen die lebende Person nicht
+        self.assertNotIn("I3", [e["xref"] for e in U.sitzung().get("Calendar", "testbaum", view="month", year=2026, month=4).json["data"]])
+        # Fehler
+        for falsch in ({"view": "week"}, {"month": 13}, {"year": 0}, {"month": 2, "day": 30, "year": 2026}, {"of": "x"}, {"sex": "X"}):
+            self.assertEqual("invalid-value", s.get("Calendar", "testbaum", **falsch).json["error"], falsch)
+
     def test_gemeinsame_notizen(self):
         """Notes und Note (Stufe 57): Liste mit Zahl der Verweise, einzelne Notiz mit Text und Verweisen."""
         s = U.sitzung("admin")
@@ -894,7 +936,7 @@ class StufeZweiundfuenfzig(unittest.TestCase):
     """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
 
     def test_stufe(self):
-        self.assertEqual(57, U.sitzung(None).get("Info").json["api"])
+        self.assertEqual(58, U.sitzung(None).get("Info").json["api"])
 
     def test_beteiligte_mit_alter_und_verwandtschaft(self):
         person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json

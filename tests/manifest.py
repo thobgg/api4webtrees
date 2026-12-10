@@ -112,6 +112,17 @@ ROUTEN = [
      "and `date.gedcom` is the date as stored, e.g. `@#DHEBREW@ 15 TSH 5700` – so an app can tell two entries of the same "
      "event in two calendars apart.",
      [P("days", "1–60, default 14", "integer")], None),
+    ("get", "Calendar", True, 58, "visitor",
+     "The events of a day, a month or a year, like the calendar of webtrees and computed by the same functions. "
+     "`view=day`: the anniversaries that fall on this day; `month`: the same for every day of the month; `year`: the "
+     "events that took place in this year. Gregorian calendar – an event written in another calendar is found on the "
+     "day it falls. At most 1000 entries, ordered by day and date of the event; `total` and `more` tell whether "
+     "there were more. The entries have the form of `Anniversaries`, with `day` instead of `inDays`.",
+     [P("view", "`day` (default), `month` or `year`"), P("year", "1–9999, default: this year", "integer"),
+      P("month", "1–12, default: this month", "integer"), P("day", "Day of the month, default: today", "integer"),
+      P("events", "Only these events, e.g. `BIRT MARR DEAT`; default: all except those webtrees leaves out (residence, census, notes …)"),
+      P("of", "`living`: only living individuals (families: both spouses); `recent`: only the last 100 years"),
+      P("sex", "`M` or `F`: only individuals of this sex")], None),
     ("get", "Bookmarks", True, 11, "member", "The signed-in user's bookmarks in this tree. From level 30 they are webtrees' own favourites "
      "(table `favorite`, block “My favourites” on “My page”): `data` the user's, `treeFavorites` the tree's (set by managers), "
      "each person with `note`. Bookmarks from the old user setting (levels 11–29) are taken over once.", [], None),
@@ -425,6 +436,14 @@ FELDER = {
         ("text", None, "The whole text with line breaks, as stored. `Info.trees[].formatText` tells whether webtrees "
          "shows the texts of the tree as Markdown."),
         ("individuals", None, "Short individual summaries, as in `Source`."),
+    ],
+    ("get", "Calendar"): [
+        ("data[].day", None, "Day of the month the entry stands on; 0: no valid day in the date (“Day not set” in "
+         "webtrees' month view); `null` in the year view."),
+        ("data[].years", None, "The anniversary in years; 0 in the year view and for a date without a year."),
+        ("data[].person", None, "The individual of the event as a short summary, `null` for a family event – then "
+         "`couple` holds both spouses."),
+        ("month", None, "`null` in the year view; `day` is `null` except in the day view."),
     ],
     ("get", "Sources"): [
         ("sources[].repositories", 55, "All repositories of the source as `{xref, name, callNumber}`, only those the "
@@ -752,6 +771,10 @@ def falkenrath_aufrufe():
     aufrufe += [("Place", b, {"name": o}) for o in ("Bienenbüttel, Uelzen, Niedersachsen, Deutschland",
                                                      "Celle, Niedersachsen, Deutschland", "Milwaukee, Wisconsin, USA")]
     aufrufe += [("Export", b, {"page": n}) for n in (1, 2, 3)]
+    aufrufe += [("Calendar", b, {"view": "month", "year": 2026, "month": m}) for m in (1, 2, 6, 12)]
+    aufrufe += [("Calendar", b, {"view": "year", "year": j}) for j in (1850, 1900, 1950)]
+    aufrufe += [("Calendar", b, {"view": "day", "year": 2026, "month": 6, "day": d}) for d in (1, 15)]
+    aufrufe += [("Calendar", b, {"view": "month", "year": 2026, "month": 3, "of": "living", "sex": "F", "events": "BIRT MARR"})]
     aufrufe += [("Sources", b, {}), ("Repositories", b, {}), ("MediaList", b, {}), ("MediaList", b, {"page": 2}),
                 ("Anniversaries", b, {"days": 60}), ("Places", b, {"list": 1}), ("Places", b, {"q": "Bie"}),
                 ("Tasks", b, {}), ("Changes", b, {"limit": 50}), ("Tags", b, {"type": "INDI"}),

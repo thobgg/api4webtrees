@@ -56,6 +56,7 @@ use function array_filter;
 use function array_flip;
 use function array_keys;
 use function array_map;
+use function array_slice;
 use function array_unique;
 use function array_values;
 use function class_exists;
@@ -93,12 +94,14 @@ use function ob_get_clean;
 use function ob_start;
 use function preg_match;
 use function preg_quote;
+use function preg_replace;
 use function preg_split;
 use function response;
 use function rewind;
 use function str_contains;
 use function str_replace;
 use function str_starts_with;
+use function strtoupper;
 use function trim;
 use function usort;
 
@@ -1029,6 +1032,116 @@ trait ReadActions
         usort($data, static fn (array $a, array $b): int => [$a['inDays'], $a['name']] <=> [$b['inDays'], $b['name']]);
 
         return response(['days' => $days, 'data' => $data, 'total' => count($candidates), 'more' => count($candidates) > count($data)]);
+    }
+
+    /**
+     * Kalender (ab Stufe 58): ?view=day|month|year&year=1890&month=3&day=12[&events=BIRT MARR][&of=living|recent][&sex=M|F]
+     *
+     * Wie die Kalenderseite von webtrees und mit denselben Funktionen (CalendarService): day - die Jahrestage, die auf
+     * diesen Tag fallen; month - dasselbe fuer jeden Tag des Monats, Ereignisse ohne gueltigen Tag unter day 0 ("Tag
+     * nicht gesetzt"); year - die Ereignisse, die in diesem Jahr stattfanden (years ist dann 0, day null). events
+     * waehlt die Ereignisse (ohne Angabe alle ausser denen, die webtrees auslaesst: Wohnort, Volkszaehlung, Notiz ...),
+     * of nur Lebende (living) oder nur die letzten 100 Jahre (recent), sex nur ein Geschlecht (gilt fuer Personen).
+     * Gregorianischer Kalender; ein Ereignis, das in einem anderen Kalender notiert ist, steht an seinem Tag.
+     *
+     * Die Eintraege haben die Form von Anniversaries, mit day statt inDays. Hoechstens CALENDAR_LIMIT, in der
+     * Reihenfolge Tag, Datum des Ereignisses; total und more sagen, ob es mehr gab.
+     */
+    public function getCalendarAction(ServerRequestInterface $request): ResponseInterface
+    {
+        $tree   = Validator::attributes($request)->tree();
+        $params = Validator::queryParams($request);
+        $now    = Registry::timestampFactory()->now();
+        $view   = $params->string('view', 'day');
+        $year   = $params->integer('year', (int) $now->format('Y'));
+        $month  = $params->integer('month', (int) $now->format('n'));
+        $day    = $params->integer('day', (int) $now->format('j'));
+        $of     = $params->string('of', '');
+        $sex    = $params->string('sex', '');
+        $events = trim((string) preg_replace('/[^_A-Z ]+/', ' ', strtoupper($params->string('events', ''))));
+
+        $calendar = new GregorianCalendar();
+
+        if (
+            !in_array($view, ['day', 'month', 'year'], true) || !in_array($of, ['', 'living', 'recent'], true) || !in_array($sex, ['', 'M', 'F'], true)
+            || $year < 1 || $year > 9999 || $month < 1 || $month > 12 || $day < 1 || $day > $calendar->daysInMonth($year, $month)
+        ) {
+            return $this->error(400, 'invalid-value');
+        }
+
+        $service = Registry::container()->get(CalendarService::class);
+        // [Tag, Fakt] - Tag 0: ohne gueltigen Tag (Monatsansicht), null: Jahresansicht
+        $found = [];
+
+        if ($view === 'year') {
+            foreach ($service->getCalendarEvents($calendar->ymdToJd($year, 1, 1), $calendar->ymdToJd($year, 12, 31), $events, $tree, $of, $sex) as $fact) {
+                $found[] = [null, $fact];
+            }
+        } elseif ($view === 'day') {
+            foreach ($service->getAnniversaryEvents($calendar->ymdToJd($year, $month, $day), $events, $tree, $of, $sex) as $fact) {
+                $found[] = [$day, $fact];
+            }
+        } else {
+            for ($d = 1, $last = $calendar->daysInMonth($year, $month); $d <= $last; $d++) {
+                foreach ($service->getAnniversaryEvents($calendar->ymdToJd($year, $month, $d), $events, $tree, $of, $sex) as $fact) {
+                    // Wie die Monatsansicht von webtrees: ein Tag, den es im Kalender des Ereignisses gibt, sonst "Tag nicht gesetzt".
+                    $own     = $fact->date()->minimumDate();
+                    $found[] = [$own->day >= 1 && $own->day <= $own->daysInMonth() ? $d : 0, $fact];
+                }
+            }
+        }
+
+        // Erst billig auswaehlen und ordnen, dann nur die ersten CALENDAR_LIMIT ausfuehrlich beschreiben.
+        $candidates = [];
+
+        foreach ($found as [$on_day, $fact]) {
+            $record = $fact->record();
+
+            if (!$record->canShow() || !$fact->canShow()) {
+                continue;
+            }
+
+            // Derselbe Fakt kommt mehrfach, wenn Anfang und Ende eines Zeitraums oder zwei Kalender treffen.
+            $candidates[$record->xref() . '|' . $fact->id() . '|' . $on_day] ??= [$on_day === 0 ? 99 : (int) $on_day, $fact->date()->minimumJulianDay(), $record->xref(), $on_day, $fact];
+        }
+
+        $candidates = array_values($candidates);
+        usort($candidates, static fn (array $a, array $b): int => array_slice($a, 0, 3) <=> array_slice($b, 0, 3));
+
+        $data = [];
+
+        foreach (array_slice($candidates, 0, self::CALENDAR_LIMIT) as [, , , $on_day, $fact]) {
+            $record = $fact->record();
+            $couple = [];
+
+            if ($record instanceof Family) {
+                foreach ($record->spouses() as $spouse) {
+                    $couple[] = $this->personShort($spouse);
+                }
+            }
+
+            $data[] = [
+                'day'    => $on_day,
+                'tag'    => $this->shortTag($fact->tag()),
+                'label'  => $this->factLabel($fact),
+                'years'  => (int) $fact->anniv,
+                'date'   => $this->dateJson($fact->date(), $fact->attribute('DATE')),
+                'xref'   => $record->xref(),
+                'name'   => $this->recordName($record),
+                'person' => $record instanceof Individual ? $this->personShort($record) : null,
+                'couple' => $couple,
+            ];
+        }
+
+        return response([
+            'view'  => $view,
+            'year'  => $year,
+            'month' => $view === 'year' ? null : $month,
+            'day'   => $view === 'day' ? $day : null,
+            'data'  => $data,
+            'total' => count($candidates),
+            'more'  => count($candidates) > count($data),
+        ]);
     }
 
     /**

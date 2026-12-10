@@ -86,7 +86,7 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
     // unter diesem Namen liegen bei Bestandsinstallationen noch die Einstellungen (siehe boot()).
     public const string OLD_MODULE_NAME = '_webtreesand-api_';
     // Was welche Stufe gebracht hat, steht in docs/API.md (Spalte "since") und in CHANGELOG.md.
-    public const int    API_VERSION = 57;
+    public const int    API_VERSION = 58;
 
     /** Benutzereinstellung je Baum: die Merkliste als Liste von Personenkennungen. */
     private const string BOOKMARKS_PREF = 'api4webtrees_bookmarks';
@@ -129,6 +129,8 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
     private const int PLACES_LIMIT        = 20;
     // Jahrestage je Abruf (die Apps zeigen 8); mehr meldet "more": true.
     private const int ANNIV_LIMIT         = 100;
+    // Kalender (Tag, Monat, Jahr): hoechstens so viele Eintraege je Antwort, total nennt alle
+    private const int CALENDAR_LIMIT      = 1000;
     private const int MAX_PEDIGREE_GEN    = 12;
     private const int MAX_DESCENDANTS_GEN = 10;
     // Relationship: so viele gleich kurze Wege hoechstens (Ahnenschwund kann viele ergeben)
@@ -274,7 +276,7 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
 
     public function customModuleVersion(): string
     {
-        return '1.38.0';
+        return '1.39.0';
     }
 
     public function customModuleLatestVersionUrl(): string

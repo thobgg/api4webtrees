@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.39.0 – not yet released
+**Level 58 – calendar: the events of a day, a month or a year.**
+A route. `GET Calendar` answers like the calendar of webtrees and with its functions: `view=day` the anniversaries that
+fall on a day, `view=month` the same for every day of a month (events without a valid day under `day: 0`), `view=year`
+the events that took place in a year. `events` chooses the kinds of event, `of=living` or `of=recent` and `sex` narrow
+it down as the filters of webtrees do. The entries have the form of `Anniversaries`, with `day` instead of `inDays`; at
+most 1000 come back, `total` and `more` tell whether there were more. `Anniversaries` itself is unchanged.
+
 ## 1.38.0 – not yet released
 **Level 57 – shared notes.**
 Two routes. `GET Notes` lists the shared notes like the webtrees list “Shared notes”: identifier, first line and how
