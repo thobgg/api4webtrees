@@ -711,6 +711,53 @@ class StufeDreissig(unittest.TestCase):
             umgebung.sql("UPDATE wt_module SET status = 'enabled' WHERE module_name = 'statistics_chart'")
         self.assertEqual(st, U.sitzung("admin").get("Statistics", "testbaum").json)
 
+    def test_name_ohne_leerzeichen_vor_dem_familiennamen(self):
+        """Heredis schreibt "Benoit Joseph/PRUVOST/": die Ausgabe ergaenzt das Leerzeichen, die Daten bleiben."""
+        s = U.sitzung("admin")
+        baum = umgebung.sql("SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum'")[0][0]
+        namen = {"H1": "Benoit Joseph/PRUVOST/", "H2": "泽东/毛/", "H3": "Marie /Dupont/", "H4": "/SANSPRENOM/"}
+        for xref, name in namen.items():
+            umgebung.sql("INSERT INTO wt_individuals (i_id, i_file, i_rin, i_sex, i_gedcom) VALUES (?, ?, ?, 'U', ?)",
+                         xref, baum, xref, f"0 @{xref}@ INDI\n1 NAME {name}\n1 DEAT Y")
+        try:
+            name = lambda x: s.get("Individual", "testbaum", xref=x).json["person"]["name"]  # noqa: E731
+            self.assertEqual("Benoit Joseph PRUVOST", name("H1"))
+            self.assertEqual("泽东毛", name("H2"), "Schriften ohne Leerzeichen zwischen den Namensteilen bleiben")
+            self.assertEqual("Marie Dupont", name("H3"), "kein doppeltes Leerzeichen")
+            self.assertIn("SANSPRENOM", name("H4"))
+            self.assertNotIn("  ", name("H4"))
+            self.assertIn("1 NAME Benoit Joseph/PRUVOST/", umgebung.sql("SELECT i_gedcom FROM wt_individuals WHERE i_id = 'H1' AND i_file = ?", baum)[0][0])
+        finally:
+            umgebung.sql("DELETE FROM wt_individuals WHERE i_file = ? AND i_id IN ('H1', 'H2', 'H3', 'H4')", baum)
+
+    def test_ort_nur_aus_ziffern(self):
+        """Ein Ort, dessen Name nur aus Ziffern besteht (Heredis: "62513"), darf keine Ortsroute abbrechen lassen."""
+        s = U.sitzung("admin")
+        f1 = s.post("Fact", "testbaum", {"tag": "RESI", "place": "62513"}, xref="I4")
+        f2 = s.post("Fact", "testbaum", {"tag": "RESI", "place": "12, 62513"}, xref="I4")
+        self.assertEqual((True, True), (f1.json["ok"], f2.json["ok"]), (f1, f2))
+        try:
+            for params in ({"q": ""}, {"q": "625"}, {"list": 1}, {"q": "12"}):
+                a = s.get("Places", "testbaum", **params)
+                self.assertTrue(a.status < 500 and a.json is not None and a.json.get("ok") is not False, (params, a))
+            liste = s.get("Places", "testbaum", list=1).text
+            self.assertIn("62513", liste)
+            for name in ("62513", "12, 62513"):
+                a = s.get("Place", "testbaum", name=name)
+                self.assertTrue(a.status < 500 and a.json is not None and a.json.get("ok") is not False, (name, a))
+                self.assertEqual(name, a.json["name"])
+                self.assertIn("I4", [x["xref"] for x in a.json["individuals"]])
+            # Ortsdaten schreiben, umbenennen (Vorschau) und Besucher
+            a = s.post("Place", "testbaum", {"name": "62513", "note": "Postleitzahl als Ort"})
+            self.assertTrue(a.status < 500 and a.json is not None and a.json.get("ok") is True, a)
+            a = s.post("PlaceRename", "testbaum", {"from": "62513", "to": "Pas-de-Calais", "preview": True})
+            self.assertTrue(a.status < 500 and a.json is not None, a)
+            a = U.sitzung().get("Places", "testbaum", list=1)
+            self.assertTrue(a.status < 500, a)
+        finally:
+            for f in [x for x in s.get("Individual", "testbaum", xref="I4").json["facts"] if x["tag"] == "RESI" and (x.get("place") or {}).get("name") in ("62513", "12, 62513")]:
+                s.post("DeleteFact", "testbaum", {"factId": f["id"]}, xref="I4")
+
     def test_kalender_tagesgrenze(self):
         """Calendar, Monat: hoechstens 40 Eintraege je Tag, damit spaete Tage nicht fehlen; Lebende zuerst."""
         s = U.sitzung("admin")

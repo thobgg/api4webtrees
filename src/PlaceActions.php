@@ -1298,7 +1298,7 @@ trait PlaceActions
         foreach ($records as $record) {
             if ($this->exactPath($record)) {
                 foreach ($this->placeUsage([$record], false) as $key => $u) {
-                    $this->placeMerge($usage, $key, $u);
+                    $this->placeMerge($usage, (string) $key, $u);
                 }
                 continue;
             }
@@ -1415,7 +1415,8 @@ trait PlaceActions
         $ids    = $this->placeIds($tree);
         $leaves = [];
         foreach (array_keys($ids) as $full) {
-            $leaf          = explode(', ', $full)[0];
+            // Ein Ortsname nur aus Ziffern ("62513") wird als Feldschluessel zur Zahl - wieder Text daraus machen.
+            $leaf          = explode(', ', (string) $full)[0];
             $leaves[$leaf] = ($leaves[$leaf] ?? 0) + 1;
         }
 

@@ -1353,7 +1353,16 @@ trait JsonBuilders
      */
     private function recordName(GedcomRecord $record): string
     {
-        $text = $this->plain($record->fullName());
+        // Manche Programme (Heredis) schreiben "1 NAME Benoit Joseph/PRUVOST/" ohne Leerzeichen vor dem Familiennamen;
+        // webtrees entfernt nur die Schraegstriche und zeigt "Benoit JosephPRUVOST". Hier kommt das fehlende Leerzeichen
+        // in die Ausgabe (auch im Namen der Familie), die Daten bleiben, wie sie sind. Nicht bei Schriften, die ohne
+        // Leerzeichen zwischen den Namensteilen auskommen (Chinesisch, Japanisch, Koreanisch).
+        $html = (string) preg_replace(
+            '/(?<=[^\s>(])(?<![\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}])(<span class="SURN">)(?![\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}])/u',
+            ' $1',
+            $record->fullName()
+        );
+        $text = $this->plain($html);
 
         if (!$record instanceof Individual || !$record->canShowName() || $record->getPrimaryName() !== 0) {
             return $text;

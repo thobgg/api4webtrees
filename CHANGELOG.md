@@ -9,6 +9,16 @@ tree, also those the viewer may not see; no individual is named. The route answe
 the user. Not part of it yet: lifespans, the lists of the oldest individuals and largest families, common given names
 and places; the most common surnames come from `Individuals?surnames=1` (level 51).
 
+**Fixed: a place whose name consists of digits only broke the place routes.** With a place such as `62513` in the tree
+(a postal code as place name, e.g. after an import from Heredis), `Places?list=1`, `Place`, `POST Place`, `PlaceRename`
+and every `POST Fact` with a place answered HTTP 500 – in wtWin the whole place window stayed empty. PHP turns such a
+name into a number when it is used as an array key.
+
+**Names without a space before the surname.** Some programs write `1 NAME Benoit Joseph/PRUVOST/`; webtrees only removes
+the slashes and shows “Benoit JosephPRUVOST”. `name` now carries the missing space (“Benoit Joseph PRUVOST”), for
+individuals and in the names of families. The data stay as they are; names in Chinese, Japanese or Korean script are
+not touched.
+
 ## 1.39.0 – not yet released
 **Level 58 – calendar: the events of a day, a month or a year.**
 A route. `GET Calendar` answers like the calendar of webtrees and with its functions: `view=day` the anniversaries that
