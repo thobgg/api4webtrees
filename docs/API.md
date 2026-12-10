@@ -23,7 +23,7 @@ JSON API for webtrees 2.2, used by wtAnd, wtWin/wtTux and nas4webtrees. Machine-
 | `GET Family/{tree}` | 1 | visitor | One family with spouses, children and facts. |
 | `GET Pedigree/{tree}` | 1 | visitor | Ancestors as a list with Kekulé numbers (1 = root, 2 = father, 3 = mother …), up to 12 generations; `siblings=1` adds each ancestor's siblings. |
 | `GET Descendants/{tree}` | 1 | visitor | Descendants as a nested tree, up to 10 generations. |
-| `GET Relationship/{tree}` | 13 | visitor | How two individuals are related – shortest paths through the families like the webtrees chart “Relationships”, at most 5; each path with its name (what `xref2` is to `xref1`), the common ancestors and the steps, each step with the person and its `relation` to the one before (`father`, `wife`, `brother` …). |
+| `GET Relationship/{tree}` | 13 | visitor | How two individuals are related – shortest paths through the families like the webtrees chart “Relationships”, at most 5; each path with its name (what `xref2` is to `xref1`), the common ancestors and the steps. |
 | `GET Export/{tree}` | 17 | visitor | The whole visible tree page by page (250 records): first individuals, then families, linked by identifiers only. |
 | `GET Sources/{tree}` | 18 | visitor | All sources the viewer may see, sorted by title: title, author, publication, abbreviation, first repository with call number, and how many individuals and families cite them (`uses`). |
 | `GET Source/{tree}` | 18 | visitor | One source with text, notes, media, repositories and who cites it: individuals and families with the facts that carry the citation (at most 1000 each; `moreIndividuals`, `moreFamilies`). |
@@ -124,12 +124,12 @@ Answer fields: `associatedIn`, `canEdit`, `facts`, `lastChange`, `media`, `paren
 | `…sortName` | 37 | Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`. |
 | `media[].crop` | 38 | The GEDCOM 7 crop (`2 CROP`) of this link as `{top, left, height, width}` in pixels (a missing value is `null`), else `null` – the part of the image that shows this individual. |
 | `person.thumb` | 39 | Shows the cropped part when the link to the main photo has a crop – see `Portrait`. The same holds for the `thumb` of every individual in the answers that carry one. |
-| `…lifespanGedcom` | 44 | `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers. |
+| `…lifespanGedcom` | 44 | `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary. |
 | `…facts[].nameParts` | 45 | For every `NAME` fact (not only the first) `{prefix, given, nickname, surnamePrefix, surname, suffix, callName}` – the lines `2 NPFX`, `GIVN`, `NICK`, `SPFX`, `SURN`, `NSFX`, `_RUFNAME` as stored, `null` where a line is missing; `null` for other facts. |
 | `…facts[].cause` | 48 | `2 CAUS` as stored, `null` where there is none – `details` still shows it the way webtrees does. |
 | `…facts[].age` | 48 | `2 AGE` as stored, e.g. `72y 3m`, `STILLBORN`; `null` where there is none – `details` still shows it the way webtrees does. |
 | `parentFamilies[].pedigree` | 48 | The relationship of this individual to these parents (`2 PEDI` at its `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …), `null` where there is none. |
-| `…children[].pedigree` | 48 | The same for each child of a family. |
+| `…children[].pedigree` | 48 | The relationship of the child to this family (`2 PEDI` at its `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …), `null` where there is none. |
 | `…birth.tag` | 51 | The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary. |
 | `…death.tag` | 51 | The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary. |
 | `…facts[].associates[].age` | 52 | Age of the associate at the event, `null` without both dates. |
@@ -141,13 +141,28 @@ Answer fields: `associatedIn`, `canEdit`, `facts`, `lastChange`, `media`, `paren
 
 ### `GET Family/{tree}`
 
-One family with spouses, children and facts. From level 48 each child has `pedigree` (`2 PEDI` at its link to this family: `BIRTH`, `ADOPTED`, `FOSTER` …, or `null`).
+One family with spouses, children and facts.
 
 | parameter | | |
 |---|---|---|
 | `xref` | required | Family identifier, e.g. `F12` |
 
 Answer fields: `access`, `children`, `facts`, `husband`, `lastChange`, `marriage`, `media`, `name`, `spouse`, `tasks`, `uids`, `url`, `wife`, `xref` – full schema in openapi.json.
+
+| field | since | meaning |
+|---|---:|---|
+| `children[].marriages` | 10 | Per spouse family of the child `family`, `spouse` (the name), `date` and `place` of the marriage; `date` is `null` without a date. |
+| `uids` | 34 | `1 _UID` of the family. |
+| `access` | 36 | Who may see the family. |
+| `…children[].pedigree` | 48 | The relationship of the child to this family (`2 PEDI` at its `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …), `null` where there is none. |
+| `…call` | 14 | Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see. |
+| `…restricted` | 36 | With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on. |
+| `…sortName` | 37 | Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`. |
+| `…lifespanGedcom` | 44 | `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary. |
+| `…birth.tag` | 51 | The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary. |
+| `…death.tag` | 51 | The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary. |
+
+`…` before a field: wherever it occurs in the answer.
 
 ### `GET Pedigree/{tree}`
 
@@ -161,6 +176,18 @@ Ancestors as a list with Kekulé numbers (1 = root, 2 = father, 3 = mother …),
 
 Answer fields: `ancestors`, `generations`, `root` – full schema in openapi.json.
 
+| field | since | meaning |
+|---|---:|---|
+| `ancestors[].siblings` | 15 | With `siblings=1`: the ancestor's siblings from the same parent family (no half-siblings), as individual summaries. |
+| `…call` | 14 | Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see. |
+| `…restricted` | 36 | With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on. |
+| `…sortName` | 37 | Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`. |
+| `…lifespanGedcom` | 44 | `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary. |
+| `…birth.tag` | 51 | The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary. |
+| `…death.tag` | 51 | The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary. |
+
+`…` before a field: wherever it occurs in the answer.
+
 ### `GET Descendants/{tree}`
 
 Descendants as a nested tree, up to 10 generations.
@@ -172,9 +199,21 @@ Descendants as a nested tree, up to 10 generations.
 
 Answer fields: `generations`, `root`, `tree` – full schema in openapi.json.
 
+| field | since | meaning |
+|---|---:|---|
+| `tree.families` |  | Per spouse family of the person `xref`, `spouse`, `marriage` and `children`; each child again with `person` and `families`. Empty in the last generation. |
+| `…call` | 14 | Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see. |
+| `…restricted` | 36 | With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on. |
+| `…sortName` | 37 | Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`. |
+| `…lifespanGedcom` | 44 | `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary. |
+| `…birth.tag` | 51 | The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary. |
+| `…death.tag` | 51 | The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary. |
+
+`…` before a field: wherever it occurs in the answer.
+
 ### `GET Relationship/{tree}`
 
-How two individuals are related – shortest paths through the families like the webtrees chart “Relationships”, at most 5; each path with its name (what `xref2` is to `xref1`), the common ancestors and the steps, each step with the person and its `relation` to the one before (`father`, `wife`, `brother` …). From level 54 `recursion` also finds detours, like “Find all possible relationships” in the chart: the number of families the search may avoid at the same time, limited by the tree's setting; then at most 20 paths, the shortest first. The answer names the `recursion` used and `maxRecursion`, the highest value the tree allows (0: only the closest relationships). `more` tells that there are further paths or that the search stopped at its limit of 200 searches. Also from level 54 each step has `birthOrder`: between siblings `older`, `younger` or `twin` – what the person of the step is compared to the one before, by the rule of the chart (birth, else baptism; twins: less than two days apart, both dates with a day); `null` for other steps, without dates or when the dates overlap.
+How two individuals are related – shortest paths through the families like the webtrees chart “Relationships”, at most 5; each path with its name (what `xref2` is to `xref1`), the common ancestors and the steps. With `recursion` also detours, like “Find all possible relationships” in the chart: the number of families the search may avoid at the same time, limited by the tree's setting; then at most 20 paths, the shortest first.
 
 | parameter | | |
 |---|---|---|
@@ -184,6 +223,26 @@ How two individuals are related – shortest paths through the families like the
 | `recursion` | optional | 0–99, default 0: also detours (level 54) |
 
 Answer fields: `ancestors`, `maxRecursion`, `more`, `paths`, `recursion`, `xref1`, `xref2` – full schema in openapi.json.
+
+| field | since | meaning |
+|---|---:|---|
+| `ancestors` |  | `true` when only paths via common ancestors were searched (parameter or setting of the tree). |
+| `paths[].name` |  | What `xref2` is to `xref1`, as webtrees names it. |
+| `paths[].commonAncestors` |  | Identifiers of the common ancestors at the top of the path; empty when the path goes through a spouse. |
+| `paths[].steps[].relation` |  | What the person of the step is to the one before: `father`, `mother`, `parent`, `husband`, `wife`, `spouse`, `son`, `daughter`, `child`, `brother`, `sister`, `sibling`; `null` in the first step. |
+| `paths[].steps[].family` |  | Identifier of the family that links the step to the one before; `null` in the first step. |
+| `more` |  | There are further paths, or the search stopped at its limit of 200 searches. |
+| `recursion` | 54 | The `recursion` used (0: only the closest relationships). |
+| `maxRecursion` | 54 | The highest value the tree allows – a client offers the choice only when it is above 0. |
+| `paths[].steps[].birthOrder` | 54 | Between siblings `older`, `younger` or `twin` – what the person of the step is compared to the one before, by the rule of the chart (birth, else baptism; twins: less than two days apart, both dates with a day); `null` for other steps, without dates or when the dates overlap. |
+| `…call` | 14 | Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see. |
+| `…restricted` | 36 | With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on. |
+| `…sortName` | 37 | Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`. |
+| `…lifespanGedcom` | 44 | `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary. |
+| `…birth.tag` | 51 | The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary. |
+| `…death.tag` | 51 | The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary. |
+
+`…` before a field: wherever it occurs in the answer.
 
 ### `GET Export/{tree}`
 

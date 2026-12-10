@@ -1905,7 +1905,7 @@
                   "death"
                  ],
                  "additionalProperties": false,
-                 "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                 "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
                  "x-api-level": 44
                 },
                 "marriages": {
@@ -1999,7 +1999,7 @@
                   "null",
                   "string"
                  ],
-                 "description": "The same for each child of a family.",
+                 "description": "The relationship of the child to this family (`2 PEDI` at its `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …), `null` where there is none.",
                  "x-api-level": 48
                 },
                 "private": {
@@ -2802,7 +2802,7 @@
                  "death"
                 ],
                 "additionalProperties": false,
-                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
                 "x-api-level": 44
                },
                "name": {
@@ -3258,7 +3258,7 @@
                  "death"
                 ],
                 "additionalProperties": false,
-                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
                 "x-api-level": 44
                },
                "name": {
@@ -3652,7 +3652,7 @@
               "death"
              ],
              "additionalProperties": false,
-             "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+             "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
              "x-api-level": 44
             },
             "name": {
@@ -4050,7 +4050,7 @@
                   "death"
                  ],
                  "additionalProperties": false,
-                 "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                 "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
                  "x-api-level": 44
                 },
                 "marriages": {
@@ -4144,7 +4144,7 @@
                   "null",
                   "string"
                  ],
-                 "description": "The same for each child of a family.",
+                 "description": "The relationship of the child to this family (`2 PEDI` at its `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …), `null` where there is none.",
                  "x-api-level": 48
                 },
                 "private": {
@@ -4928,7 +4928,7 @@
                  "death"
                 ],
                 "additionalProperties": false,
-                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
                 "x-api-level": 44
                },
                "name": {
@@ -5366,7 +5366,7 @@
                  "death"
                 ],
                 "additionalProperties": false,
-                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
                 "x-api-level": 44
                },
                "name": {
@@ -5750,7 +5750,7 @@
                  "death"
                 ],
                 "additionalProperties": false,
-                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
                 "x-api-level": 44
                },
                "name": {
@@ -6047,7 +6047,7 @@
                  "death"
                 ],
                 "additionalProperties": false,
-                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
                 "x-api-level": 44
                },
                "name": {
@@ -6424,7 +6424,7 @@
       "field": "lifespanGedcom",
       "everywhere": true,
       "since": 44,
-      "meaning": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers."
+      "meaning": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary."
      },
      {
       "field": "facts[].nameParts",
@@ -6454,7 +6454,7 @@
       "field": "children[].pedigree",
       "everywhere": true,
       "since": 48,
-      "meaning": "The same for each child of a family."
+      "meaning": "The relationship of the child to this family (`2 PEDI` at its `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …), `null` where there is none."
      },
      {
       "field": "birth.tag",
@@ -6499,7 +6499,7 @@
    "get": {
     "operationId": "getFamily",
     "summary": "One family with spouses, children and facts.",
-    "description": "One family with spouses, children and facts. From level 48 each child has `pedigree` (`2 PEDI` at its link to this family: `BIRTH`, `ADOPTED`, `FOSTER` …, or `null`).",
+    "description": "One family with spouses, children and facts.",
     "x-api-level": 1,
     "x-minimum-role": "visitor",
     "parameters": [
@@ -6531,7 +6531,9 @@
          "type": "object",
          "properties": {
           "access": {
-           "type": "string"
+           "type": "string",
+           "description": "Who may see the family.",
+           "x-api-level": 36
           },
           "children": {
            "type": "array",
@@ -6596,7 +6598,9 @@
                 "additionalProperties": false
                },
                "tag": {
-                "type": "string"
+                "type": "string",
+                "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                "x-api-level": 51
                }
               },
               "required": [
@@ -6664,7 +6668,9 @@
               "additionalProperties": false
              },
              "call": {
-              "type": "string"
+              "type": "string",
+              "description": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see.",
+              "x-api-level": 14
              },
              "chr": {
               "type": [
@@ -6784,7 +6790,9 @@
                 "additionalProperties": false
                },
                "tag": {
-                "type": "string"
+                "type": "string",
+                "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                "x-api-level": 51
                }
               },
               "required": [
@@ -6820,7 +6828,9 @@
                "birth",
                "death"
               ],
-              "additionalProperties": false
+              "additionalProperties": false,
+              "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
+              "x-api-level": 44
              },
              "marriages": {
               "type": "array",
@@ -6891,7 +6901,9 @@
                 "spouse"
                ],
                "additionalProperties": false
-              }
+              },
+              "description": "Per spouse family of the child `family`, `spouse` (the name), `date` and `place` of the marriage; `date` is `null` without a date.",
+              "x-api-level": 10
              },
              "name": {
               "type": "string"
@@ -6909,20 +6921,26 @@
               "type": [
                "null",
                "string"
-              ]
+              ],
+              "description": "The relationship of the child to this family (`2 PEDI` at its `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …), `null` where there is none.",
+              "x-api-level": 48
              },
              "private": {
               "type": "boolean"
              },
              "restricted": {
               "type": "array",
-              "items": {}
+              "items": {},
+              "description": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on.",
+              "x-api-level": 36
              },
              "sex": {
               "type": "string"
              },
              "sortName": {
-              "type": "string"
+              "type": "string",
+              "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+              "x-api-level": 37
              },
              "surname": {
               "type": "string"
@@ -7375,7 +7393,9 @@
                "additionalProperties": false
               },
               "tag": {
-               "type": "string"
+               "type": "string",
+               "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+               "x-api-level": 51
               }
              },
              "required": [
@@ -7443,7 +7463,9 @@
              "additionalProperties": false
             },
             "call": {
-             "type": "string"
+             "type": "string",
+             "description": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see.",
+             "x-api-level": 14
             },
             "chr": {
              "type": [
@@ -7563,7 +7585,9 @@
                "additionalProperties": false
               },
               "tag": {
-               "type": "string"
+               "type": "string",
+               "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+               "x-api-level": 51
               }
              },
              "required": [
@@ -7599,7 +7623,9 @@
               "birth",
               "death"
              ],
-             "additionalProperties": false
+             "additionalProperties": false,
+             "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
+             "x-api-level": 44
             },
             "name": {
              "type": "string"
@@ -7620,13 +7646,17 @@
              "type": "array",
              "items": {
               "type": "string"
-             }
+             },
+             "description": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on.",
+             "x-api-level": 36
             },
             "sex": {
              "type": "string"
             },
             "sortName": {
-             "type": "string"
+             "type": "string",
+             "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+             "x-api-level": 37
             },
             "surname": {
              "type": "string"
@@ -7862,7 +7892,9 @@
            "type": "array",
            "items": {
             "type": "string"
-           }
+           },
+           "description": "`1 _UID` of the family.",
+           "x-api-level": 34
           },
           "url": {
            "type": "string"
@@ -7931,7 +7963,9 @@
                "additionalProperties": false
               },
               "tag": {
-               "type": "string"
+               "type": "string",
+               "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+               "x-api-level": 51
               }
              },
              "required": [
@@ -7999,7 +8033,9 @@
              "additionalProperties": false
             },
             "call": {
-             "type": "string"
+             "type": "string",
+             "description": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see.",
+             "x-api-level": 14
             },
             "chr": {
              "type": [
@@ -8116,7 +8152,9 @@
                "additionalProperties": false
               },
               "tag": {
-               "type": "string"
+               "type": "string",
+               "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+               "x-api-level": 51
               }
              },
              "required": [
@@ -8152,7 +8190,9 @@
               "birth",
               "death"
              ],
-             "additionalProperties": false
+             "additionalProperties": false,
+             "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
+             "x-api-level": 44
             },
             "name": {
              "type": "string"
@@ -8171,13 +8211,17 @@
             },
             "restricted": {
              "type": "array",
-             "items": {}
+             "items": {},
+             "description": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on.",
+             "x-api-level": 36
             },
             "sex": {
              "type": "string"
             },
             "sortName": {
-             "type": "string"
+             "type": "string",
+             "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+             "x-api-level": 37
             },
             "surname": {
              "type": "string"
@@ -8245,7 +8289,69 @@
        }
       }
      }
-    }
+    },
+    "x-fields": [
+     {
+      "field": "children[].marriages",
+      "everywhere": false,
+      "since": 10,
+      "meaning": "Per spouse family of the child `family`, `spouse` (the name), `date` and `place` of the marriage; `date` is `null` without a date."
+     },
+     {
+      "field": "uids",
+      "everywhere": false,
+      "since": 34,
+      "meaning": "`1 _UID` of the family."
+     },
+     {
+      "field": "access",
+      "everywhere": false,
+      "since": 36,
+      "meaning": "Who may see the family."
+     },
+     {
+      "field": "children[].pedigree",
+      "everywhere": true,
+      "since": 48,
+      "meaning": "The relationship of the child to this family (`2 PEDI` at its `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …), `null` where there is none."
+     },
+     {
+      "field": "call",
+      "everywhere": true,
+      "since": 14,
+      "meaning": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see."
+     },
+     {
+      "field": "restricted",
+      "everywhere": true,
+      "since": 36,
+      "meaning": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on."
+     },
+     {
+      "field": "sortName",
+      "everywhere": true,
+      "since": 37,
+      "meaning": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`."
+     },
+     {
+      "field": "lifespanGedcom",
+      "everywhere": true,
+      "since": 44,
+      "meaning": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary."
+     },
+     {
+      "field": "birth.tag",
+      "everywhere": true,
+      "since": 51,
+      "meaning": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary."
+     },
+     {
+      "field": "death.tag",
+      "everywhere": true,
+      "since": 51,
+      "meaning": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary."
+     }
+    ]
    }
   },
   "/module/_api4webtrees_/Pedigree/{tree}": {
@@ -8373,7 +8479,9 @@
                   "additionalProperties": false
                  },
                  "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                  "x-api-level": 51
                  }
                 },
                 "required": [
@@ -8441,7 +8549,9 @@
                 "additionalProperties": false
                },
                "call": {
-                "type": "string"
+                "type": "string",
+                "description": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see.",
+                "x-api-level": 14
                },
                "chr": {
                 "type": [
@@ -8561,7 +8671,9 @@
                   "additionalProperties": false
                  },
                  "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                  "x-api-level": 51
                  }
                 },
                 "required": [
@@ -8597,7 +8709,9 @@
                  "birth",
                  "death"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
+                "x-api-level": 44
                },
                "name": {
                 "type": "string"
@@ -8618,13 +8732,17 @@
                 "type": "array",
                 "items": {
                  "type": "string"
-                }
+                },
+                "description": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on.",
+                "x-api-level": 36
                },
                "sex": {
                 "type": "string"
                },
                "sortName": {
-                "type": "string"
+                "type": "string",
+                "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                "x-api-level": 37
                },
                "surname": {
                 "type": "string"
@@ -8733,7 +8851,9 @@
                    "additionalProperties": false
                   },
                   "tag": {
-                   "type": "string"
+                   "type": "string",
+                   "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                   "x-api-level": 51
                   }
                  },
                  "required": [
@@ -8801,7 +8921,9 @@
                  "additionalProperties": false
                 },
                 "call": {
-                 "type": "string"
+                 "type": "string",
+                 "description": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see.",
+                 "x-api-level": 14
                 },
                 "chr": {
                  "type": [
@@ -8921,7 +9043,9 @@
                    "additionalProperties": false
                   },
                   "tag": {
-                   "type": "string"
+                   "type": "string",
+                   "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                   "x-api-level": 51
                   }
                  },
                  "required": [
@@ -8960,7 +9084,9 @@
                   "birth",
                   "death"
                  ],
-                 "additionalProperties": false
+                 "additionalProperties": false,
+                 "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
+                 "x-api-level": 44
                 },
                 "name": {
                  "type": "string"
@@ -8979,13 +9105,17 @@
                 },
                 "restricted": {
                  "type": "array",
-                 "items": {}
+                 "items": {},
+                 "description": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on.",
+                 "x-api-level": 36
                 },
                 "sex": {
                  "type": "string"
                 },
                 "sortName": {
-                 "type": "string"
+                 "type": "string",
+                 "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                 "x-api-level": 37
                 },
                 "surname": {
                  "type": "string"
@@ -9027,7 +9157,9 @@
                 "xref"
                ],
                "additionalProperties": false
-              }
+              },
+              "description": "With `siblings=1`: the ancestor's siblings from the same parent family (no half-siblings), as individual summaries.",
+              "x-api-level": 15
              }
             },
             "required": [
@@ -9055,7 +9187,51 @@
        }
       }
      }
-    }
+    },
+    "x-fields": [
+     {
+      "field": "ancestors[].siblings",
+      "everywhere": false,
+      "since": 15,
+      "meaning": "With `siblings=1`: the ancestor's siblings from the same parent family (no half-siblings), as individual summaries."
+     },
+     {
+      "field": "call",
+      "everywhere": true,
+      "since": 14,
+      "meaning": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see."
+     },
+     {
+      "field": "restricted",
+      "everywhere": true,
+      "since": 36,
+      "meaning": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on."
+     },
+     {
+      "field": "sortName",
+      "everywhere": true,
+      "since": 37,
+      "meaning": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`."
+     },
+     {
+      "field": "lifespanGedcom",
+      "everywhere": true,
+      "since": 44,
+      "meaning": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary."
+     },
+     {
+      "field": "birth.tag",
+      "everywhere": true,
+      "since": 51,
+      "meaning": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary."
+     },
+     {
+      "field": "death.tag",
+      "everywhere": true,
+      "since": 51,
+      "meaning": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary."
+     }
+    ]
    }
   },
   "/module/_api4webtrees_/Descendants/{tree}": {
@@ -9199,7 +9375,9 @@
                              "additionalProperties": false
                             },
                             "tag": {
-                             "type": "string"
+                             "type": "string",
+                             "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                             "x-api-level": 51
                             }
                            },
                            "required": [
@@ -9267,7 +9445,9 @@
                            "additionalProperties": false
                           },
                           "call": {
-                           "type": "string"
+                           "type": "string",
+                           "description": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see.",
+                           "x-api-level": 14
                           },
                           "chr": {
                            "type": [
@@ -9384,7 +9564,9 @@
                              "additionalProperties": false
                             },
                             "tag": {
-                             "type": "string"
+                             "type": "string",
+                             "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                             "x-api-level": 51
                             }
                            },
                            "required": [
@@ -9423,7 +9605,9 @@
                             "birth",
                             "death"
                            ],
-                           "additionalProperties": false
+                           "additionalProperties": false,
+                           "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
+                           "x-api-level": 44
                           },
                           "name": {
                            "type": "string"
@@ -9442,13 +9626,17 @@
                           },
                           "restricted": {
                            "type": "array",
-                           "items": {}
+                           "items": {},
+                           "description": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on.",
+                           "x-api-level": 36
                           },
                           "sex": {
                            "type": "string"
                           },
                           "sortName": {
-                           "type": "string"
+                           "type": "string",
+                           "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                           "x-api-level": 37
                           },
                           "surname": {
                            "type": "string"
@@ -9620,7 +9808,9 @@
                           "additionalProperties": false
                          },
                          "tag": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                          "x-api-level": 51
                          }
                         },
                         "required": [
@@ -9688,7 +9878,9 @@
                         "additionalProperties": false
                        },
                        "call": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see.",
+                        "x-api-level": 14
                        },
                        "chr": {
                         "type": [
@@ -9802,7 +9994,9 @@
                           "additionalProperties": false
                          },
                          "tag": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                          "x-api-level": 51
                          }
                         },
                         "required": [
@@ -9841,7 +10035,9 @@
                          "birth",
                          "death"
                         ],
-                        "additionalProperties": false
+                        "additionalProperties": false,
+                        "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
+                        "x-api-level": 44
                        },
                        "name": {
                         "type": "string"
@@ -9860,13 +10056,17 @@
                        },
                        "restricted": {
                         "type": "array",
-                        "items": {}
+                        "items": {},
+                        "description": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on.",
+                        "x-api-level": 36
                        },
                        "sex": {
                         "type": "string"
                        },
                        "sortName": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                        "x-api-level": 37
                        },
                        "surname": {
                         "type": "string"
@@ -9986,7 +10186,9 @@
                        "additionalProperties": false
                       },
                       "tag": {
-                       "type": "string"
+                       "type": "string",
+                       "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                       "x-api-level": 51
                       }
                      },
                      "required": [
@@ -10054,7 +10256,9 @@
                      "additionalProperties": false
                     },
                     "call": {
-                     "type": "string"
+                     "type": "string",
+                     "description": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see.",
+                     "x-api-level": 14
                     },
                     "chr": {
                      "type": [
@@ -10174,7 +10378,9 @@
                        "additionalProperties": false
                       },
                       "tag": {
-                       "type": "string"
+                       "type": "string",
+                       "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                       "x-api-level": 51
                       }
                      },
                      "required": [
@@ -10213,7 +10419,9 @@
                       "birth",
                       "death"
                      ],
-                     "additionalProperties": false
+                     "additionalProperties": false,
+                     "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
+                     "x-api-level": 44
                     },
                     "name": {
                      "type": "string"
@@ -10232,13 +10440,17 @@
                     },
                     "restricted": {
                      "type": "array",
-                     "items": {}
+                     "items": {},
+                     "description": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on.",
+                     "x-api-level": 36
                     },
                     "sex": {
                      "type": "string"
                     },
                     "sortName": {
-                     "type": "string"
+                     "type": "string",
+                     "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                     "x-api-level": 37
                     },
                     "surname": {
                      "type": "string"
@@ -10413,7 +10625,9 @@
                     "additionalProperties": false
                    },
                    "tag": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                    "x-api-level": 51
                    }
                   },
                   "required": [
@@ -10481,7 +10695,9 @@
                   "additionalProperties": false
                  },
                  "call": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see.",
+                  "x-api-level": 14
                  },
                  "chr": {
                   "type": [
@@ -10598,7 +10814,9 @@
                     "additionalProperties": false
                    },
                    "tag": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                    "x-api-level": 51
                    }
                   },
                   "required": [
@@ -10634,7 +10852,9 @@
                    "birth",
                    "death"
                   ],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
+                  "x-api-level": 44
                  },
                  "name": {
                   "type": "string"
@@ -10655,13 +10875,17 @@
                   "type": "array",
                   "items": {
                    "type": "string"
-                  }
+                  },
+                  "description": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on.",
+                  "x-api-level": 36
                  },
                  "sex": {
                   "type": "string"
                  },
                  "sortName": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                  "x-api-level": 37
                  },
                  "surname": {
                   "type": "string"
@@ -10715,7 +10939,8 @@
                "xref"
               ],
               "additionalProperties": false
-             }
+             },
+             "description": "Per spouse family of the person `xref`, `spouse`, `marriage` and `children`; each child again with `person` and `families`. Empty in the last generation."
             },
             "person": {
              "type": "object",
@@ -10778,7 +11003,9 @@
                  "additionalProperties": false
                 },
                 "tag": {
-                 "type": "string"
+                 "type": "string",
+                 "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                 "x-api-level": 51
                 }
                },
                "required": [
@@ -10846,7 +11073,9 @@
                "additionalProperties": false
               },
               "call": {
-               "type": "string"
+               "type": "string",
+               "description": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see.",
+               "x-api-level": 14
               },
               "chr": {
                "type": [
@@ -10966,7 +11195,9 @@
                  "additionalProperties": false
                 },
                 "tag": {
-                 "type": "string"
+                 "type": "string",
+                 "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                 "x-api-level": 51
                 }
                },
                "required": [
@@ -11002,7 +11233,9 @@
                 "birth",
                 "death"
                ],
-               "additionalProperties": false
+               "additionalProperties": false,
+               "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
+               "x-api-level": 44
               },
               "name": {
                "type": "string"
@@ -11023,13 +11256,17 @@
                "type": "array",
                "items": {
                 "type": "string"
-               }
+               },
+               "description": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on.",
+               "x-api-level": 36
               },
               "sex": {
                "type": "string"
               },
               "sortName": {
-               "type": "string"
+               "type": "string",
+               "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+               "x-api-level": 37
               },
               "surname": {
                "type": "string"
@@ -11090,14 +11327,58 @@
        }
       }
      }
-    }
+    },
+    "x-fields": [
+     {
+      "field": "tree.families",
+      "everywhere": false,
+      "since": null,
+      "meaning": "Per spouse family of the person `xref`, `spouse`, `marriage` and `children`; each child again with `person` and `families`. Empty in the last generation."
+     },
+     {
+      "field": "call",
+      "everywhere": true,
+      "since": 14,
+      "meaning": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see."
+     },
+     {
+      "field": "restricted",
+      "everywhere": true,
+      "since": 36,
+      "meaning": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on."
+     },
+     {
+      "field": "sortName",
+      "everywhere": true,
+      "since": 37,
+      "meaning": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`."
+     },
+     {
+      "field": "lifespanGedcom",
+      "everywhere": true,
+      "since": 44,
+      "meaning": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary."
+     },
+     {
+      "field": "birth.tag",
+      "everywhere": true,
+      "since": 51,
+      "meaning": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary."
+     },
+     {
+      "field": "death.tag",
+      "everywhere": true,
+      "since": 51,
+      "meaning": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary."
+     }
+    ]
    }
   },
   "/module/_api4webtrees_/Relationship/{tree}": {
    "get": {
     "operationId": "getRelationship",
-    "summary": "How two individuals are related – shortest paths through the families like the webtrees chart “Relationships”, at most 5; each path with its name (what `xref2` is to `xref1`), the common ancestors and the steps, each step with the person and its `relation` to the one before (`father`, `wife`, `brother` …).",
-    "description": "How two individuals are related – shortest paths through the families like the webtrees chart “Relationships”, at most 5; each path with its name (what `xref2` is to `xref1`), the common ancestors and the steps, each step with the person and its `relation` to the one before (`father`, `wife`, `brother` …). From level 54 `recursion` also finds detours, like “Find all possible relationships” in the chart: the number of families the search may avoid at the same time, limited by the tree's setting; then at most 20 paths, the shortest first. The answer names the `recursion` used and `maxRecursion`, the highest value the tree allows (0: only the closest relationships). `more` tells that there are further paths or that the search stopped at its limit of 200 searches. Also from level 54 each step has `birthOrder`: between siblings `older`, `younger` or `twin` – what the person of the step is compared to the one before, by the rule of the chart (birth, else baptism; twins: less than two days apart, both dates with a day); `null` for other steps, without dates or when the dates overlap.",
+    "summary": "How two individuals are related – shortest paths through the families like the webtrees chart “Relationships”, at most 5; each path with its name (what `xref2` is to `xref1`), the common ancestors and the steps.",
+    "description": "How two individuals are related – shortest paths through the families like the webtrees chart “Relationships”, at most 5; each path with its name (what `xref2` is to `xref1`), the common ancestors and the steps. With `recursion` also detours, like “Find all possible relationships” in the chart: the number of families the search may avoid at the same time, limited by the tree's setting; then at most 20 paths, the shortest first.",
     "x-api-level": 13,
     "x-minimum-role": "visitor",
     "parameters": [
@@ -11156,13 +11437,17 @@
          "type": "object",
          "properties": {
           "ancestors": {
-           "type": "boolean"
+           "type": "boolean",
+           "description": "`true` when only paths via common ancestors were searched (parameter or setting of the tree)."
           },
           "maxRecursion": {
-           "type": "integer"
+           "type": "integer",
+           "description": "The highest value the tree allows – a client offers the choice only when it is above 0.",
+           "x-api-level": 54
           },
           "more": {
-           "type": "boolean"
+           "type": "boolean",
+           "description": "There are further paths, or the search stopped at its limit of 200 searches."
           },
           "paths": {
            "type": "array",
@@ -11173,10 +11458,12 @@
               "type": "array",
               "items": {
                "type": "string"
-              }
+              },
+              "description": "Identifiers of the common ancestors at the top of the path; empty when the path goes through a spouse."
              },
              "name": {
-              "type": "string"
+              "type": "string",
+              "description": "What `xref2` is to `xref1`, as webtrees names it."
              },
              "steps": {
               "type": "array",
@@ -11187,13 +11474,16 @@
                  "type": [
                   "null",
                   "string"
-                 ]
+                 ],
+                 "description": "Between siblings `older`, `younger` or `twin` – what the person of the step is compared to the one before, by the rule of the chart (birth, else baptism; twins: less than two days apart, both dates with a day); `null` for other steps, without dates or when the dates overlap.",
+                 "x-api-level": 54
                 },
                 "family": {
                  "type": [
                   "null",
                   "string"
-                 ]
+                 ],
+                 "description": "Identifier of the family that links the step to the one before; `null` in the first step."
                 },
                 "person": {
                  "type": "object",
@@ -11259,7 +11549,9 @@
                      "additionalProperties": false
                     },
                     "tag": {
-                     "type": "string"
+                     "type": "string",
+                     "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                     "x-api-level": 51
                     }
                    },
                    "required": [
@@ -11327,7 +11619,9 @@
                    "additionalProperties": false
                   },
                   "call": {
-                   "type": "string"
+                   "type": "string",
+                   "description": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see.",
+                   "x-api-level": 14
                   },
                   "chr": {
                    "type": [
@@ -11447,7 +11741,9 @@
                      "additionalProperties": false
                     },
                     "tag": {
-                     "type": "string"
+                     "type": "string",
+                     "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                     "x-api-level": 51
                     }
                    },
                    "required": [
@@ -11486,7 +11782,9 @@
                     "birth",
                     "death"
                    ],
-                   "additionalProperties": false
+                   "additionalProperties": false,
+                   "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.",
+                   "x-api-level": 44
                   },
                   "name": {
                    "type": "string"
@@ -11507,13 +11805,17 @@
                    "type": "array",
                    "items": {
                     "type": "string"
-                   }
+                   },
+                   "description": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on.",
+                   "x-api-level": 36
                   },
                   "sex": {
                    "type": "string"
                   },
                   "sortName": {
-                   "type": "string"
+                   "type": "string",
+                   "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                   "x-api-level": 37
                   },
                   "surname": {
                    "type": "string"
@@ -11560,7 +11862,8 @@
                  "type": [
                   "null",
                   "string"
-                 ]
+                 ],
+                 "description": "What the person of the step is to the one before: `father`, `mother`, `parent`, `husband`, `wife`, `spouse`, `son`, `daughter`, `child`, `brother`, `sister`, `sibling`; `null` in the first step."
                 }
                },
                "required": [
@@ -11582,7 +11885,9 @@
            }
           },
           "recursion": {
-           "type": "integer"
+           "type": "integer",
+           "description": "The `recursion` used (0: only the closest relationships).",
+           "x-api-level": 54
           },
           "xref1": {
            "type": "string"
@@ -11605,7 +11910,99 @@
        }
       }
      }
-    }
+    },
+    "x-fields": [
+     {
+      "field": "ancestors",
+      "everywhere": false,
+      "since": null,
+      "meaning": "`true` when only paths via common ancestors were searched (parameter or setting of the tree)."
+     },
+     {
+      "field": "paths[].name",
+      "everywhere": false,
+      "since": null,
+      "meaning": "What `xref2` is to `xref1`, as webtrees names it."
+     },
+     {
+      "field": "paths[].commonAncestors",
+      "everywhere": false,
+      "since": null,
+      "meaning": "Identifiers of the common ancestors at the top of the path; empty when the path goes through a spouse."
+     },
+     {
+      "field": "paths[].steps[].relation",
+      "everywhere": false,
+      "since": null,
+      "meaning": "What the person of the step is to the one before: `father`, `mother`, `parent`, `husband`, `wife`, `spouse`, `son`, `daughter`, `child`, `brother`, `sister`, `sibling`; `null` in the first step."
+     },
+     {
+      "field": "paths[].steps[].family",
+      "everywhere": false,
+      "since": null,
+      "meaning": "Identifier of the family that links the step to the one before; `null` in the first step."
+     },
+     {
+      "field": "more",
+      "everywhere": false,
+      "since": null,
+      "meaning": "There are further paths, or the search stopped at its limit of 200 searches."
+     },
+     {
+      "field": "recursion",
+      "everywhere": false,
+      "since": 54,
+      "meaning": "The `recursion` used (0: only the closest relationships)."
+     },
+     {
+      "field": "maxRecursion",
+      "everywhere": false,
+      "since": 54,
+      "meaning": "The highest value the tree allows – a client offers the choice only when it is above 0."
+     },
+     {
+      "field": "paths[].steps[].birthOrder",
+      "everywhere": false,
+      "since": 54,
+      "meaning": "Between siblings `older`, `younger` or `twin` – what the person of the step is compared to the one before, by the rule of the chart (birth, else baptism; twins: less than two days apart, both dates with a day); `null` for other steps, without dates or when the dates overlap."
+     },
+     {
+      "field": "call",
+      "everywhere": true,
+      "since": 14,
+      "meaning": "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see."
+     },
+     {
+      "field": "restricted",
+      "everywhere": true,
+      "since": 36,
+      "meaning": "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on."
+     },
+     {
+      "field": "sortName",
+      "everywhere": true,
+      "since": 37,
+      "meaning": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`."
+     },
+     {
+      "field": "lifespanGedcom",
+      "everywhere": true,
+      "since": 44,
+      "meaning": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary."
+     },
+     {
+      "field": "birth.tag",
+      "everywhere": true,
+      "since": 51,
+      "meaning": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary."
+     },
+     {
+      "field": "death.tag",
+      "everywhere": true,
+      "since": 51,
+      "meaning": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary."
+     }
+    ]
    }
   },
   "/module/_api4webtrees_/Export/{tree}": {

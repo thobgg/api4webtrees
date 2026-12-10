@@ -649,6 +649,22 @@ class StufeDreissig(unittest.TestCase):
         self.assertEqual("older", zurueck[1]["birthOrder"])
         andere = s.get("Relationship", "testbaum", xref1="I3", xref2="I5").json["paths"][0]["steps"]
         self.assertTrue(all(x["birthOrder"] is None for x in andere if x["relation"] not in ("brother", "sister", "sibling")), andere)
+        # Zwillinge: weniger als zwei Tage Abstand und auf beiden Seiten ein Tag. Der Testbaum hat keine - die Daten
+        # von I4 und I5 fuer diesen Test in der Datenbank setzen und wieder zuruecknehmen.
+        setzen = "UPDATE wt_individuals SET i_gedcom = REPLACE(i_gedcom, ?, ?) WHERE i_id = ?"
+        umgebung.sql(setzen, "2 DATE 1830", "2 DATE 1 JAN 1835", "I4")
+        umgebung.sql(setzen, "2 DATE 1835", "2 DATE 2 JAN 1835", "I5")
+        try:
+            zwilling = s.get("Relationship", "testbaum", xref1="I4", xref2="I5").json["paths"][0]["steps"]
+            self.assertEqual("twin", zwilling[1]["birthOrder"], zwilling[1])
+            umgebung.sql(setzen, "2 DATE 2 JAN 1835", "2 DATE ABT 1835", "I5")
+            ungenau = s.get("Relationship", "testbaum", xref1="I4", xref2="I5").json["paths"][0]["steps"]
+            self.assertIsNone(ungenau[1]["birthOrder"], "die Zeitraeume ueberschneiden sich: weder aelter noch juenger")
+            umgebung.sql(setzen, "2 DATE ABT 1835", "2 DATE 2 JAN 1835", "I5")
+        finally:
+            umgebung.sql(setzen, "2 DATE 1 JAN 1835", "2 DATE 1830", "I4")
+            umgebung.sql(setzen, "2 DATE 2 JAN 1835", "2 DATE 1835", "I5")
+        self.assertEqual("younger", s.get("Relationship", "testbaum", xref1="I4", xref2="I5").json["paths"][0]["steps"][1]["birthOrder"])
 
     def test_reihenfolge(self):
         s = U.sitzung("admin")
@@ -677,6 +693,9 @@ class StufeDreissig(unittest.TestCase):
         self.assertTrue(all(x["xref"] == "I4" for x in nur) and nur)
         lc = s.get("Individual", "testbaum", xref="I4").json["lastChange"]
         self.assertTrue(lc and lc["time"].startswith("20"), lc)
+        # Auch Besucher sehen, wann der Datensatz zuletzt geaendert wurde (wie im Kern) - nur der Verlauf (Changes)
+        # verlangt die Anmeldung.
+        self.assertEqual(lc["time"], U.sitzung().get("Individual", "testbaum", xref="I4").json["lastChange"]["time"])
         self.assertEqual("not-logged-in", U.sitzung().get("Changes", "testbaum").json["error"])
         self.assertTrue(len(U.sitzung("mitglied").get("Changes", "testbaum").json["changes"]) >= 1, "Mitglieder sehen den Verlauf sichtbarer Datensaetze")
 

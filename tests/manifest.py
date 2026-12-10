@@ -56,8 +56,7 @@ ROUTEN = [
      "One individual with facts, parent/spouse/step families, media and – with `relativeTo` – the relationship "
      "to another individual. A further name is an ordinary `NAME` "
      "fact; its kind (birth name, married name …) is the fact's `type` (`2 TYPE`) with `typeLabel`.", [XREF, P("relativeTo", "Relationship relative to this individual (default: own individual)")], None),
-    ("get", "Family", True, 1, "visitor", "One family with spouses, children and facts. From level 48 each child has `pedigree` "
-     "(`2 PEDI` at its link to this family: `BIRTH`, `ADOPTED`, `FOSTER` …, or `null`).",
+    ("get", "Family", True, 1, "visitor", "One family with spouses, children and facts.",
      [P("xref", "Family identifier, e.g. `F12`", pflicht=True)], None),
     ("get", "Pedigree", True, 1, "visitor",
      "Ancestors as a list with Kekulé numbers (1 = root, 2 = father, 3 = mother …), up to 12 generations; "
@@ -68,15 +67,9 @@ ROUTEN = [
     ("get", "Relationship", True, 13, "visitor",
      "How two individuals are related – shortest paths through the families like the webtrees chart "
      "“Relationships”, at most 5; each path with its name (what `xref2` is to `xref1`), the common ancestors and the "
-     "steps, each step with the person and its `relation` to the one before (`father`, `wife`, `brother` …). From "
-     "level 54 `recursion` also finds detours, like “Find all possible relationships” in the chart: the number of "
+     "steps. With `recursion` also detours, like “Find all possible relationships” in the chart: the number of "
      "families the search may avoid at the same time, limited by the tree's setting; then at most 20 paths, the "
-     "shortest first. The answer names the `recursion` used and `maxRecursion`, the highest value the tree allows "
-     "(0: only the closest relationships). `more` tells that there are further paths or that the search stopped at its "
-     "limit of 200 searches. Also from level 54 each step has `birthOrder`: between siblings `older`, `younger` or "
-     "`twin` – what the person of the step is compared to the one before, by the rule of the chart (birth, else "
-     "baptism; twins: less than two days apart, both dates with a day); `null` for other steps, without dates or "
-     "when the dates overlap.",
+     "shortest first.",
      [P("xref1", "From", pflicht=True), P("xref2", "To", pflicht=True), P("ancestors", "`1`: only via common ancestors", "integer"),
       P("recursion", "0–99, default 0: also detours (level 54)", "integer")], None),
     ("get", "Export", True, 17, "visitor",
@@ -349,7 +342,58 @@ ROUTEN = [
 # der Route. Der Pfad folgt der Antwort ("trees[].updated"); mit "*." davor gilt er ueberall in der Antwort, wo ein
 # Pfad so endet ("*.facts[].details": bei der Person und in ihren Familien). Ein Pfad, den es in den echten Antworten
 # nicht gibt, bricht den Lauf ab (felder_eintragen) - so veraltet die Tabelle nicht.
+F_SORTNAME = ("*.sortName", 37, "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.")
+F_LIFESPAN = ("*.lifespanGedcom", 44, "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 "
+              "AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain "
+              "ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about "
+              "1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary.")
+F_BIRTH_TAG = ("*.birth.tag", 51, "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write "
+               "“baptised” instead of “born”. In every individual summary.")
+F_DEATH_TAG = ("*.death.tag", 51, "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.")
+F_PEDIGREE = ("*.children[].pedigree", 48, "The relationship of the child to this family (`2 PEDI` at its `1 FAMC`: "
+              "`BIRTH`, `ADOPTED`, `FOSTER` …), `null` where there is none.")
+# Die Personenkurzform (personSummary), wie sie in Tafeln und Listen steht. Stufe None: seit es die Route gibt.
+PERSON = [
+    ("*.call", 14, "Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` "
+     "(the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see."),
+    ("*.restricted", 36, "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of "
+     "the individual that visitors would not see – for books to hand on."),
+    F_SORTNAME, F_LIFESPAN, F_BIRTH_TAG, F_DEATH_TAG,
+]
+
 FELDER = {
+    ("get", "Family"): [
+        ("children[].marriages", 10, "Per spouse family of the child `family`, `spouse` (the name), `date` and `place` "
+         "of the marriage; `date` is `null` without a date."),
+        ("uids", 34, "`1 _UID` of the family."),
+        ("access", 36, "Who may see the family."),
+        F_PEDIGREE,
+    ] + PERSON,
+    ("get", "Pedigree"): [
+        ("ancestors[].siblings", 15, "With `siblings=1`: the ancestor's siblings from the same parent family (no "
+         "half-siblings), as individual summaries."),
+    ] + PERSON,
+    ("get", "Descendants"): [
+        ("tree.families", None, "Per spouse family of the person `xref`, `spouse`, `marriage` and `children`; each child "
+         "again with `person` and `families`. Empty in the last generation."),
+    ] + PERSON,
+    ("get", "Relationship"): [
+        ("ancestors", None, "`true` when only paths via common ancestors were searched (parameter or setting of the tree)."),
+        ("paths[].name", None, "What `xref2` is to `xref1`, as webtrees names it."),
+        ("paths[].commonAncestors", None, "Identifiers of the common ancestors at the top of the path; empty when the "
+         "path goes through a spouse."),
+        ("paths[].steps[].relation", None, "What the person of the step is to the one before: `father`, `mother`, "
+         "`parent`, `husband`, `wife`, `spouse`, `son`, `daughter`, `child`, `brother`, `sister`, `sibling`; `null` "
+         "in the first step."),
+        ("paths[].steps[].family", None, "Identifier of the family that links the step to the one before; `null` in "
+         "the first step."),
+        ("more", None, "There are further paths, or the search stopped at its limit of 200 searches."),
+        ("recursion", 54, "The `recursion` used (0: only the closest relationships)."),
+        ("maxRecursion", 54, "The highest value the tree allows – a client offers the choice only when it is above 0."),
+        ("paths[].steps[].birthOrder", 54, "Between siblings `older`, `younger` or `twin` – what the person of the step "
+         "is compared to the one before, by the rule of the chart (birth, else baptism; twins: less than two days "
+         "apart, both dates with a day); `null` for other steps, without dates or when the dates overlap."),
+    ] + PERSON,
     ("get", "Info"): [
         ("loginForm", 26, "Settings of the sign-in page: `welcomeMessage`, `isSelfRegistrationAllowed` and "
          "`registrationTerms` (`null` when the site shows no terms). `welcomeMessage` and `registrationTerms` are HTML "
@@ -372,16 +416,12 @@ FELDER = {
         ("*.facts[].details", 37, "The sub-structures without a field of their own (age, cause, phone, e-mail, pedigree, "
          "transliterations …) as rows `{tag, label, value, level}`, with label and value as webtrees shows them in the "
          "language of the request – a client can show any of them without reading GEDCOM."),
-        ("*.sortName", 37, "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`."),
+        F_SORTNAME,
         ("media[].crop", 38, "The GEDCOM 7 crop (`2 CROP`) of this link as `{top, left, height, width}` in pixels (a "
          "missing value is `null`), else `null` – the part of the image that shows this individual."),
         ("person.thumb", 39, "Shows the cropped part when the link to the main photo has a crop – see `Portrait`. The "
          "same holds for the `thumb` of every individual in the answers that carry one."),
-        ("*.lifespanGedcom", 44, "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 "
-         "AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain "
-         "ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about "
-         "1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place "
-         "answers."),
+        F_LIFESPAN,
         ("*.facts[].nameParts", 45, "For every `NAME` fact (not only the first) `{prefix, given, nickname, "
          "surnamePrefix, surname, suffix, callName}` – the lines `2 NPFX`, `GIVN`, `NICK`, `SPFX`, `SURN`, `NSFX`, "
          "`_RUFNAME` as stored, `null` where a line is missing; `null` for other facts."),
@@ -391,10 +431,7 @@ FELDER = {
          "still shows it the way webtrees does."),
         ("parentFamilies[].pedigree", 48, "The relationship of this individual to these parents (`2 PEDI` at its "
          "`1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …), `null` where there is none."),
-        ("*.children[].pedigree", 48, "The same for each child of a family."),
-        ("*.birth.tag", 51, "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write "
-         "“baptised” instead of “born”. In every individual summary."),
-        ("*.death.tag", 51, "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary."),
+        F_PEDIGREE, F_BIRTH_TAG, F_DEATH_TAG,
         ("*.facts[].associates[].age", 52, "Age of the associate at the event, `null` without both dates."),
         ("*.facts[].associates[].relationships", 52, "`xref` and `name`: the relationship to the individual or, for a "
          "family event, to both spouses; empty when the relationship chart is not available to the user."),
@@ -709,7 +746,8 @@ def felder_eintragen(methode, aktion, schema):
             raise RuntimeError(f"FELDER {methode} {aktion}: {pfad} kommt in keiner Antwort vor")
         for k in treffer:
             k["description"] = text
-            k["x-api-level"] = stufe
+            if stufe is not None:
+                k["x-api-level"] = stufe
     return [{"field": pfad[2:] if pfad.startswith("*.") else pfad, "everywhere": pfad.startswith("*."), "since": stufe, "meaning": text}
             for pfad, stufe, text in FELDER.get((methode, aktion), [])]
 
@@ -805,7 +843,7 @@ def markdown(api):
                 z += [f"Answer fields: {felder} – full schema in openapi.json.", ""]
             if op.get("x-fields"):
                 z += ["| field | since | meaning |", "|---|---:|---|"]
-                z += [f"| `{'…' if f['everywhere'] else ''}{f['field']}` | {f['since']} | {f['meaning']} |" for f in op["x-fields"]]
+                z += [f"| `{'…' if f['everywhere'] else ''}{f['field']}` | {f['since'] or ''} | {f['meaning']} |" for f in op["x-fields"]]
                 z += ["", "`…` before a field: wherever it occurs in the answer.", ""] if any(f["everywhere"] for f in op["x-fields"]) else [""]
     z += ["## Error codes", "", "| status | error |", "|---:|---|"]
     z += [f"| {s} | `{c}` |" for s, c in FEHLER]
