@@ -74,6 +74,7 @@ def leseaufrufe(baum="testbaum"):
         aufrufe.append(("Family", baum, {"xref": f}))
     aufrufe.append(("Sources", baum, {}))
     aufrufe.append(("Repositories", baum, {}))
+    aufrufe.append(("Repository", baum, {"xref": "R1"}))
     for q in ["S1", "S2"]:
         aufrufe.append(("Source", baum, {"xref": q}))
     aufrufe += [
@@ -838,7 +839,7 @@ class StufeZweiundfuenfzig(unittest.TestCase):
     """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
 
     def test_stufe(self):
-        self.assertEqual(54, U.sitzung(None).get("Info").json["api"])
+        self.assertEqual(55, U.sitzung(None).get("Info").json["api"])
 
     def test_beteiligte_mit_alter_und_verwandtschaft(self):
         person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json
@@ -1599,6 +1600,18 @@ class Schreiben(unittest.TestCase):
         q = s.get("Source", "testbaum", xref=quelle).json
         self.assertEqual(("Adressbuch Zitadorf 1900", "Magistrat", "Zitadorf, 1900", "Seite 1\nSeite 2", ["Digitalisat"], "Stadtarchiv Zitadorf", "AB 1900"),
                          (q["title"], q["author"], q["publication"], q["text"], q["notes"], q["repository"], q["callNumber"]))
+        # Stufe 55: die Quelle nennt alle ihre Archive, das Archiv seine Quellen
+        self.assertEqual([{"xref": repo, "name": "Stadtarchiv Zitadorf", "callNumber": "AB 1900"}], q["repositories"])
+        in_liste = next(x for x in s.get("Sources", "testbaum").json["sources"] if x["xref"] == quelle)
+        self.assertEqual(q["repositories"], in_liste["repositories"])
+        archiv = s.get("Repository", "testbaum", xref=repo).json
+        self.assertEqual((repo, "Stadtarchiv Zitadorf", "", [], 0, True), (archiv["xref"], archiv["name"], archiv["address"], archiv["notes"], archiv["moreSources"], archiv["canEdit"]))
+        self.assertEqual([(quelle, "Adressbuch Zitadorf 1900", "AB 1900")], [(x["xref"], x["title"], x["callNumber"]) for x in archiv["sources"]])
+        r1 = U.sitzung("mitglied").get("Repository", "testbaum", xref="R1").json
+        self.assertEqual(("Bistumsarchiv Mainz", ["S1"], False), (r1["name"], [x["xref"] for x in r1["sources"]], r1["canEdit"]))
+        # Archive und Quellen zeigt webtrees in diesem Baum erst Mitgliedern - wie die Liste Repositories.
+        self.assertEqual("private", U.sitzung().get("Repository", "testbaum", xref="R1").json["error"])
+        self.assertEqual("not-found", s.get("Repository", "testbaum", xref="R999").json["error"])
         # nur den Autor aendern: alles andere bleibt
         a = s.post("Source", "testbaum", {"author": "Magistrat der Stadt"}, xref=quelle)
         self.assertEqual(True, a.json["ok"], a)

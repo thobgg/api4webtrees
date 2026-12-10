@@ -1619,6 +1619,44 @@ trait ReadActions
     }
 
     /**
+     * Ein Archiv (ab Stufe 55): ?xref=R1 - Name, Anschrift, Telefon, E-Mail, Webadresse, Notizen und die Quellen, die
+     * darauf verweisen (hoechstens LINKED_RECORDS_LIMIT, nach Titel), in der Form der Quellenliste.
+     */
+    public function getRepositoryAction(ServerRequestInterface $request): ResponseInterface
+    {
+        $tree   = Validator::attributes($request)->tree();
+        $repo   = Registry::repositoryFactory()->make($this->xref($request), $tree);
+        $denied = $this->denyShow($repo);
+
+        if ($denied !== null) {
+            return $denied;
+        }
+
+        $comparator = Compat::comparator();
+        $sources    = Registry::container()->get(LinkedRecordService::class)->linkedSources($repo)
+            ->filter(static fn (Source $source): bool => $source->canShow())
+            ->map(fn (Source $source): array => $this->sourceSummary($source))
+            ->sort(static fn (array $a, array $b): int => $comparator($a['title'], $b['title']))
+            ->values();
+
+        return response([
+            'xref'        => $repo->xref(),
+            'name'        => $this->recordName($repo),
+            'address'     => GedcomText::firstValue($repo->gedcom(), 1, 'ADDR'),
+            'phone'       => GedcomText::firstValue($repo->gedcom(), 1, 'PHON'),
+            'email'       => GedcomText::firstValue($repo->gedcom(), 1, 'EMAIL'),
+            'www'         => GedcomText::firstValue($repo->gedcom(), 1, 'WWW'),
+            'notes'       => $repo->facts(['NOTE'])->filter(static fn (Fact $f): bool => $f->canShow())
+                ->map(fn (Fact $f): string => $f->target() instanceof Note ? $f->target()->getNote() : $this->plainLines($f->value()))
+                ->filter(static fn (string $t): bool => trim($t) !== '')->values()->all(),
+            'canEdit'     => $repo->canEdit(),
+            'url'         => $repo->url(),
+            'sources'     => $sources->take(self::LINKED_RECORDS_LIMIT)->all(),
+            'moreSources' => max(0, $sources->count() - self::LINKED_RECORDS_LIMIT),
+        ]);
+    }
+
+    /**
      * Eine Quelle vollstaendig (ab Stufe 18): ?xref=S1 - dazu Text, Notizen, Medien, Archive und wer sie zitiert:
      * Personen und Familien mit den Ereignissen, an denen der Verweis steht (hoechstens LINKED_RECORDS_LIMIT je Art).
      */

@@ -1162,7 +1162,8 @@ trait JsonBuilders
     private function sourceSummary(Source $source): array
     {
         $attr = static fn (string $tag): string => GedcomText::firstValue($source->gedcom(), 1, $tag);
-        $repo = $this->sourceRepositories($source)[0] ?? null;
+        $repos = $this->sourceRepositories($source);
+        $repo  = $repos[0] ?? null;
 
         return [
             'xref'         => $source->xref(),
@@ -1172,6 +1173,8 @@ trait JsonBuilders
             'abbreviation' => $attr('ABBR'),
             'repository'   => $repo['name'] ?? '',
             'callNumber'   => $repo['callNumber'] ?? '',
+            // Ab Stufe 55: alle Archive der Quelle (repository und callNumber nennen nur das erste)
+            'repositories' => $repos,
             'canEdit'      => $source->canEdit(),
             'url'          => $source->url(),
         ];

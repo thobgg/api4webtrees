@@ -79,6 +79,10 @@ ROUTEN = [
     ("get", "Sources", True, 18, "visitor",
      "All sources the viewer may see, sorted by title: title, author, publication, abbreviation, first repository "
      "with call number, and how many individuals and families cite them (`uses`).", [], None),
+    ("get", "Repository", True, 55, "visitor",
+     "One repository (archive): name, address, phone, e-mail, web address, notes and the sources that refer to it, "
+     "sorted by title, in the form of `Sources` (at most 1000; `moreSources`).",
+     [P("xref", "Repository identifier, e.g. `R1`", pflicht=True)], None),
     ("get", "Source", True, 18, "visitor",
      "One source with text, notes, media, repositories and who cites it: individuals and families with the facts "
      "that carry the citation (at most 1000 each; `moreIndividuals`, `moreFamilies`).",
@@ -394,6 +398,15 @@ FELDER = {
          "is compared to the one before, by the rule of the chart (birth, else baptism; twins: less than two days "
          "apart, both dates with a day); `null` for other steps, without dates or when the dates overlap."),
     ] + PERSON,
+    ("get", "Sources"): [
+        ("sources[].repositories", 55, "All repositories of the source as `{xref, name, callNumber}`, only those the "
+         "viewer may see; `repository` and `callNumber` name only the first."),
+    ],
+    ("get", "Repository"): [
+        ("address", None, "`1 ADDR` with its continuation lines, as in `Repositories`; empty without one. `phone`, "
+         "`email` and `www` are the first `1 PHON`, `1 EMAIL`, `1 WWW`, empty without one."),
+        ("sources[].repositories", None, "All repositories of the source – this one and any others."),
+    ],
     ("get", "Info"): [
         ("loginForm", 26, "Settings of the sign-in page: `welcomeMessage`, `isSelfRegistrationAllowed` and "
          "`registrationTerms` (`null` when the site shows no terms). `welcomeMessage` and `registrationTerms` are HTML "
@@ -698,6 +711,7 @@ def falkenrath_aufrufe():
                     ("Relationship", b, {"xref1": x, "xref2": "I130"})]
     aufrufe += [("Family", b, {"xref": f"F{n}"}) for n in range(1, 40, 3)]
     aufrufe += [("Source", b, {"xref": f"S{n}"}) for n in range(1, 30, 5)]
+    aufrufe += [("Repository", b, {"xref": f"R{n}"}) for n in (1, 2, 3, 10, 20)]
     aufrufe += [("MediaObject", b, {"xref": f"M{n}"}) for n in range(1, 140, 20)]
     aufrufe += [("Place", b, {"name": o}) for o in ("Bienenbüttel, Uelzen, Niedersachsen, Deutschland",
                                                      "Celle, Niedersachsen, Deutschland", "Milwaukee, Wisconsin, USA")]

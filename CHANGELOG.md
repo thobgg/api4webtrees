@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.36.0 – not yet released
+**Level 55 – a single repository; a source names all its repositories.**
+A route and a field. `GET Repository` returns one repository (archive): name, address, phone, e-mail, web address,
+notes and the sources that refer to it, sorted by title and in the form of `Sources` (at most 1000, `moreSources`).
+In `Sources` each source now has `repositories`, as `Source` already did: all its repositories as `{xref, name,
+callNumber}`. `repository` and `callNumber` still name only the first – so far a client could not tell from the
+list that a source is kept in a second archive.
+
 ## 1.35.0 – not yet released
 **Level 54 – all possible relationships between two individuals.**
 A parameter and three fields, no new route. `GET Relationship` with `recursion` (0–99) also finds detours, as “Find all
