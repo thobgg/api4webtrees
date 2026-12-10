@@ -86,6 +86,13 @@ ROUTEN = [
     ("get", "Sources", True, 18, "visitor",
      "All sources the viewer may see, sorted by title: title, author, publication, abbreviation, first repository "
      "with call number, and how many individuals and families cite them (`uses`).", [], None),
+    ("get", "Notes", True, 57, "visitor",
+     "All shared notes the viewer may see, like the webtrees list “Shared notes”, sorted by title: the first line as "
+     "`title` and how many individuals, families, sources and media objects refer to each (`counts`).", [], None),
+    ("get", "Note", True, 57, "visitor",
+     "One shared note with its text and the individuals, families, sources and media objects that refer to it – only "
+     "those the viewer may see, at most 1000 each (`moreIndividuals`, `moreFamilies`, `moreSources`, `moreMedia`).",
+     [P("xref", "Note identifier, e.g. `N1`", pflicht=True)], None),
     ("get", "Repository", True, 55, "visitor",
      "One repository (archive): name, address, phone, e-mail, web address, notes and the sources that refer to it, "
      "sorted by title, in the form of `Sources` (at most 1000; `moreSources`).",
@@ -410,6 +417,15 @@ FELDER = {
          "`birth.date.jd` let a client work out the age at marriage."),
         ("data[].childrenCount", None, "The children of the family the viewer may see."),
     ] + PERSON,
+    ("get", "Notes"): [
+        ("notes[].counts", None, "`{individuals, families, sources, media}`: the records of the tree that refer to the "
+         "note, counted as webtrees' list does – not limited to what the viewer may see (like `uses` in `Sources`)."),
+    ],
+    ("get", "Note"): [
+        ("text", None, "The whole text with line breaks, as stored. `Info.trees[].formatText` tells whether webtrees "
+         "shows the texts of the tree as Markdown."),
+        ("individuals", None, "Short individual summaries, as in `Source`."),
+    ],
     ("get", "Sources"): [
         ("sources[].repositories", 55, "All repositories of the source as `{xref, name, callNumber}`, only those the "
          "viewer may see; `repository` and `callNumber` name only the first."),
@@ -661,6 +677,13 @@ def sammeln(u):
         for aktion, b, params in test_api.leseaufrufe("testbaum") + [("Individual", "testbaum", {"xref": kind}),
                                                                       ("Individual", "testbaum", {"xref": "I1", "relativeTo": "I3"})]:
             merken("get", aktion, s.get(aktion, b, **params))
+
+    # Gemeinsame Notizen hat nur der Baum gedcoml (N1 an der Quelle, N2 an Person und Familie).
+    for benutzer in (None, "mitglied", "bearbeiter", "verwalter", "admin"):
+        s = u.sitzung(benutzer)
+        merken("get", "Notes", s.get("Notes", "gedcoml"))
+        for n in ("N1", "N2"):
+            merken("get", "Note", s.get("Note", "gedcoml", xref=n))
 
     falkenrath_einspielen()
     for benutzer in (None, "mitglied", "bearbeiter", "verwalter", "admin"):

@@ -78,6 +78,8 @@ def leseaufrufe(baum="testbaum"):
     aufrufe.append(("Sources", baum, {}))
     aufrufe.append(("Repositories", baum, {}))
     aufrufe.append(("Repository", baum, {"xref": "R1"}))
+    aufrufe.append(("Notes", baum, {}))
+    aufrufe.append(("Note", baum, {"xref": "N1"}))
     for q in ["S1", "S2"]:
         aufrufe.append(("Source", baum, {"xref": q}))
     aufrufe += [
@@ -666,6 +668,33 @@ class StufeDreissig(unittest.TestCase):
         if "F1" in gast:
             self.assertEqual(1, gast["F1"]["childrenCount"], "I5 ist vertraulich")
 
+    def test_gemeinsame_notizen(self):
+        """Notes und Note (Stufe 57): Liste mit Zahl der Verweise, einzelne Notiz mit Text und Verweisen."""
+        s = U.sitzung("admin")
+        self.assertEqual({"total": 0, "notes": []}, s.get("Notes", "testbaum").json, "der Testbaum hat keine gemeinsamen Notizen")
+        # Gemeinsame Notizen hat nur der Baum gedcoml. test_app_abschalten (Geraete) gibt nur testbaum und geheim fuer
+        # die Schnittstelle frei - fuer diesen Test alle Baeume freigeben und die Einstellung danach zuruecksetzen.
+        wo = "module_name = '_api4webtrees_' AND setting_name = 'app_trees'"
+        vorher = umgebung.sql(f"SELECT setting_value FROM wt_module_setting WHERE {wo}")
+        umgebung.sql(f"DELETE FROM wt_module_setting WHERE {wo}")
+        try:
+            liste = s.get("Notes", "gedcoml").json
+            self.assertEqual(2, liste.get("total"), liste)
+            self.assertEqual([("N2", "Familienüberlieferung", {"individuals": 1, "families": 1, "sources": 0, "media": 0}),
+                              ("N1", "Hofgeschichte", {"individuals": 0, "families": 0, "sources": 1, "media": 0})],
+                             [(n["xref"], n["title"], n["counts"]) for n in liste["notes"]])
+            n2 = s.get("Note", "gedcoml", xref="N2").json
+            self.assertEqual(("Familienüberlieferung", "Familienüberlieferung\nDer Hof kam 1850 an die Familie."), (n2["title"], n2["text"]))
+            self.assertEqual((["I1"], ["F1"], [], []), ([x["xref"] for x in n2["individuals"]], [x["xref"] for x in n2["families"]], n2["sources"], n2["media"]))
+            self.assertEqual((0, 0, 0, 0), (n2["moreIndividuals"], n2["moreFamilies"], n2["moreSources"], n2["moreMedia"]))
+            self.assertEqual(["S1"], [x["xref"] for x in s.get("Note", "gedcoml", xref="N1").json["sources"]])
+            self.assertEqual("not-found", s.get("Note", "gedcoml", xref="N999").json["error"])
+            # gedcoml ist ein privater Baum: Besucher schickt webtrees zur Anmeldung, eine JSON-Antwort gibt es nicht
+            self.assertIsNone(U.sitzung().get("Notes", "gedcoml").json)
+        finally:
+            for (wert,) in vorher:
+                umgebung.sql("INSERT INTO wt_module_setting (module_name, setting_name, setting_value) VALUES ('_api4webtrees_', 'app_trees', ?)", wert)
+
     def test_verwandtschaft_aelter_juenger(self):
         """birthOrder (Stufe 54): bei Geschwistern aelter/juenger wie an der Linie im Diagramm, sonst null."""
         s = U.sitzung("admin")
@@ -865,7 +894,7 @@ class StufeZweiundfuenfzig(unittest.TestCase):
     """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
 
     def test_stufe(self):
-        self.assertEqual(56, U.sitzung(None).get("Info").json["api"])
+        self.assertEqual(57, U.sitzung(None).get("Info").json["api"])
 
     def test_beteiligte_mit_alter_und_verwandtschaft(self):
         person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json

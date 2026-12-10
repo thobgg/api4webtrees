@@ -1716,6 +1716,100 @@ trait ReadActions
     }
 
     /**
+     * Alle gemeinsamen Notizen des Baums (ab Stufe 57), wie die Liste "Gemeinsame Notizen" von webtrees: Kennung, erste
+     * Zeile und wie viele Personen, Familien, Quellen und Medien darauf verweisen. Gezaehlt wird wie dort und wie uses
+     * in Sources: alle Verweise des Baums, nicht nur die fuer den Benutzer sichtbaren.
+     */
+    public function getNotesAction(ServerRequestInterface $request): ResponseInterface
+    {
+        $tree = Validator::attributes($request)->tree();
+
+        $count = static fn (string $table, string $file, string $id): Collection => DB::table('link')
+            ->join($table, static function (JoinClause $join) use ($file, $id): void {
+                $join
+                    ->on($file, '=', 'l_file')
+                    ->on($id, '=', 'l_from');
+            })
+            ->where('l_file', '=', $tree->id())
+            ->where('l_type', '=', 'NOTE')
+            ->groupBy(['l_to'])
+            ->selectRaw('l_to, COUNT(DISTINCT l_from) AS n')
+            ->pluck('n', 'l_to');
+
+        $individuals = $count('individuals', 'i_file', 'i_id');
+        $families    = $count('families', 'f_file', 'f_id');
+        $sources     = $count('sources', 's_file', 's_id');
+        $media       = $count('media', 'm_file', 'm_id');
+        $comparator  = Compat::comparator();
+
+        $notes = DB::table('other')
+            ->where('o_file', '=', $tree->id())
+            ->where('o_type', '=', Note::RECORD_TYPE)
+            ->get()
+            ->map(Registry::noteFactory()->mapper($tree))
+            ->filter(static fn ($note): bool => $note instanceof Note && $note->canShow())
+            ->map(fn (Note $note): array => [
+                'xref'    => $note->xref(),
+                'title'   => $this->recordName($note),
+                'canEdit' => $note->canEdit(),
+                'url'     => $note->url(),
+                'counts'  => [
+                    'individuals' => (int) ($individuals[$note->xref()] ?? 0),
+                    'families'    => (int) ($families[$note->xref()] ?? 0),
+                    'sources'     => (int) ($sources[$note->xref()] ?? 0),
+                    'media'       => (int) ($media[$note->xref()] ?? 0),
+                ],
+            ])
+            ->sort(static fn (array $a, array $b): int => $comparator($a['title'], $b['title']))
+            ->values()
+            ->all();
+
+        return response(['total' => count($notes), 'notes' => $notes]);
+    }
+
+    /**
+     * Eine gemeinsame Notiz (ab Stufe 57): ?xref=N1 - der Text und die Personen, Familien, Quellen und Medien, die
+     * darauf verweisen (nur sichtbare, hoechstens LINKED_RECORDS_LIMIT je Art).
+     */
+    public function getNoteAction(ServerRequestInterface $request): ResponseInterface
+    {
+        $tree   = Validator::attributes($request)->tree();
+        $note   = Registry::noteFactory()->make($this->xref($request), $tree);
+        $denied = $this->denyShow($note);
+
+        if ($denied !== null) {
+            return $denied;
+        }
+
+        $linked      = Registry::container()->get(LinkedRecordService::class);
+        $individuals = $linked->linkedIndividuals($note)->filter(static fn (Individual $i): bool => $i->canShow());
+        $families    = $linked->linkedFamilies($note)->filter(static fn (Family $f): bool => $f->canShow());
+        $sources     = $linked->linkedSources($note)->filter(static fn (Source $s): bool => $s->canShow());
+        $media       = $linked->linkedMedia($note)->filter(static fn (Media $m): bool => $m->canShow());
+
+        return response([
+            'xref'        => $note->xref(),
+            'title'       => $this->recordName($note),
+            'text'        => $note->getNote(),
+            'canEdit'     => $note->canEdit(),
+            'url'         => $note->url(),
+            'individuals' => $individuals->take(self::LINKED_RECORDS_LIMIT)->map(fn (Individual $i): array => $this->personShort($i))->values()->all(),
+            'families'    => $families->take(self::LINKED_RECORDS_LIMIT)->map(fn (Family $f): array => [
+                'xref'    => $f->xref(),
+                'name'    => $this->recordName($f),
+                'husband' => $f->husband() instanceof Individual && $f->husband()->canShowName() ? $f->husband()->xref() : null,
+                'wife'    => $f->wife() instanceof Individual && $f->wife()->canShowName() ? $f->wife()->xref() : null,
+            ])->values()->all(),
+            'sources'     => $sources->take(self::LINKED_RECORDS_LIMIT)->map(fn (Source $s): array => ['xref' => $s->xref(), 'title' => $this->recordName($s)])->values()->all(),
+            'media'       => $media->take(self::LINKED_RECORDS_LIMIT)->map(fn (Media $m): array => ['xref' => $m->xref(), 'title' => $this->recordName($m)])->values()->all(),
+            'moreIndividuals' => max(0, $individuals->count() - self::LINKED_RECORDS_LIMIT),
+            'moreFamilies'    => max(0, $families->count() - self::LINKED_RECORDS_LIMIT),
+            'moreSources'     => max(0, $sources->count() - self::LINKED_RECORDS_LIMIT),
+            'moreMedia'       => max(0, $media->count() - self::LINKED_RECORDS_LIMIT),
+        ]);
+    }
+
+    /**
      * Ein Archiv (ab Stufe 55): ?xref=R1 - Name, Anschrift, Telefon, E-Mail, Webadresse, Notizen und die Quellen, die
      * darauf verweisen (hoechstens LINKED_RECORDS_LIMIT, nach Titel), in der Form der Quellenliste.
      */

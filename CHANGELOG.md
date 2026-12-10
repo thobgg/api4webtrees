@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.38.0 – not yet released
+**Level 57 – shared notes.**
+Two routes. `GET Notes` lists the shared notes like the webtrees list “Shared notes”: identifier, first line and how
+many individuals, families, sources and media objects refer to each. `GET Note` returns one note with its whole text
+and the records that refer to it, each kind limited to what the viewer may see and to 1000 entries.
+
 ## 1.37.0 – not yet released
 **Level 56 – list of families.**
 A route. `GET Families` lists the families like the webtrees list “Families”, 50 per page: both spouses as individual

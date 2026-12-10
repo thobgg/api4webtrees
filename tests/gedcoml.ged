@@ -58,6 +58,7 @@
 2 NOTE Pfarramt anschreiben
 2 _UID 11112222333344445555666677778888
 1 FAMS @F1@
+1 NOTE @N2@
 0 @I2@ INDI
 1 NAME Anna /Hinrichs/
 1 SEX F
@@ -79,6 +80,7 @@
 1 _TODO Heiratseintrag suchen
 2 _CAT Standesamt
 2 _PRTY 6
+1 NOTE @N2@
 0 @M1@ OBJE
 1 FILE hof.jpg
 2 FORM jpg
@@ -111,6 +113,8 @@
 1 _UID 6666BBBB6666BBBB6666BBBB6666BBBB
 0 @N1@ NOTE Hofgeschichte
 1 _UID 7777CCCC7777CCCC7777CCCC7777CCCC
+0 @N2@ NOTE Familienüberlieferung
+1 CONT Der Hof kam 1850 an die Familie.
 0 @L1@ _LOC
 1 NAME Bienenbüttel
 2 DATE FROM 1900
