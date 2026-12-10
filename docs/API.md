@@ -79,9 +79,17 @@ JSON API for webtrees 2.2, used by wtAnd, wtWin/wtTux and nas4webtrees. Machine-
 
 ### `GET Info`
 
-Entry point: versions, API level, signed-in user, the trees this user can see (with role and rights), CSRF token for POST requests and the largest accepted upload. From level 26 also `loginForm`, the settings of the sign-in page: `welcomeMessage`, `isSelfRegistrationAllowed` and `registrationTerms` (`null` when the site shows no terms). `welcomeMessage` and `registrationTerms` are HTML written by the site administrator, in the language of the request – show them as HTML only after sanitising. From level 31 each tree also has `availableModules`: the names of the enabled modules this user can use there (modules with an access level – menus, tabs, footers … – only when it allows the user), so a client can offer e.g. the privacy policy only when that module is on. This makes `Info` longer by one list of module names per tree. From level 37 every fact has `details`: the sub-structures without a field of their own (age, cause, phone, e-mail, pedigree, transliterations …) as rows `{tag, label, value, level}`, with label and value as webtrees shows them in the language of the request – a client can show any of them without reading GEDCOM. `sortName` shows unknown names as `…` instead of `@N.N.`/`@P.N.`. From level 41 `user.language`: the language the signed-in user chose under “My account” (`de`, `en-GB` …; empty for visitors and without a choice of their own), so a client can start in it. From level 48 each tree has `formatText`: `markdown` when webtrees shows the notes and other texts of this tree as Markdown (webtrees' default), empty for plain text – a client can show and print them the same way. From level 51 each tree has `updated`: when the tree was last changed (ISO 8601; from the header the day only), like “last updated” in webtrees' statistics – the last accepted change, else the date in the GEDCOM header; `null` if there is neither.
+Entry point: versions, API level, signed-in user, the trees this user can see (with role and rights), CSRF token for POST requests and the largest accepted upload.
 
 Answer fields: `api`, `baseUrl`, `csrf`, `loginForm`, `maxUpload`, `module`, `rewriteUrls`, `trees`, `user`, `webtrees` – full schema in openapi.json.
+
+| field | since | meaning |
+|---|---:|---|
+| `loginForm` | 26 | Settings of the sign-in page: `welcomeMessage`, `isSelfRegistrationAllowed` and `registrationTerms` (`null` when the site shows no terms). `welcomeMessage` and `registrationTerms` are HTML written by the site administrator, in the language of the request – show them as HTML only after sanitising. |
+| `trees[].availableModules` | 31 | Names of the enabled modules this user can use in the tree (modules with an access level – menus, tabs, footers … – only when it allows the user), so a client can offer e.g. the privacy policy only when that module is on. |
+| `user.language` | 41 | The language the signed-in user chose under “My account” (`de`, `en-GB` …; empty for visitors and without a choice of their own), so a client can start in it. |
+| `trees[].formatText` | 48 | `markdown` when webtrees shows the notes and other texts of this tree as Markdown (webtrees' default), empty for plain text – a client can show and print them the same way. |
+| `trees[].updated` | 51 | When the tree was last changed (ISO 8601; from the header the day only), like “last updated” in webtrees' statistics – the last accepted change, else the date in the GEDCOM header; `null` if there is neither. |
 
 ### `GET Individuals/{tree}`
 
@@ -99,7 +107,7 @@ Answer fields: `data`, `nextPage`, `page`, `query`, `surnames`, `total` – full
 
 ### `GET Individual/{tree}`
 
-One individual with facts, parent/spouse/step families, media and – with `relativeTo` – the relationship to another individual. From level 52 each entry of a fact's `associates` has `age` (age at the event, null without both dates) and `relationships` (`xref` and `name`, to the individual or, for a family event, to both spouses; empty when the relationship chart is not available to the user), each citation has `event` (`tag`, `label`, `role` from `3 EVEN`/`4 ROLE`, else null) and each media entry `notes`, the notes of the media object. From level 28 each fact has `pending` (`true`: a change waiting for approval, visible only to users whom webtrees shows pending changes, i.e. editors and moderators) and `sex` is the value the user sees in the facts, also while a change of sex is pending. From level 38 each media entry has `crop`: the GEDCOM 7 crop (`2 CROP`) of this link as `{top, left, height, width}` in pixels (a missing value is `null`), else `null` – the part of the image that shows this individual. From level 39 a `thumb` (of this individual and of everyone in the answers that carry one) shows that part when the link to the main photo has a crop – see `Portrait`. From level 44 the person (and every individual in lists, families and place answers) has `lifespanGedcom` `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. From level 45 every `NAME` fact (birth name, married name …, not only the first) has `nameParts` `{prefix, given, nickname, surnamePrefix, surname, suffix, callName}` – the lines `2 NPFX`, `GIVN`, `NICK`, `SPFX`, `SURN`, `NSFX`, `_RUFNAME` as stored, `null` where a line is missing; other facts have `nameParts: null`. From level 48 each fact has `cause` and `age` (`2 CAUS`, `2 AGE` as stored, e.g. `72y 3m`, `STILLBORN`; `null` where there is none – `details` still shows them the way webtrees does), and each entry of `parentFamilies` and each child of a family has `pedigree`: the relationship of the child to these parents (`2 PEDI` at its `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …, `null` where there is none). A further name is an ordinary `NAME` fact; its kind (birth name, married name …) is the fact's `type` (`2 TYPE`) with `typeLabel`.
+One individual with facts, parent/spouse/step families, media and – with `relativeTo` – the relationship to another individual. A further name is an ordinary `NAME` fact; its kind (birth name, married name …) is the fact's `type` (`2 TYPE`) with `typeLabel`.
 
 | parameter | | |
 |---|---|---|
@@ -107,6 +115,29 @@ One individual with facts, parent/spouse/step families, media and – with `rela
 | `relativeTo` | optional | Relationship relative to this individual (default: own individual) |
 
 Answer fields: `associatedIn`, `canEdit`, `facts`, `lastChange`, `media`, `parentFamilies`, `person`, `relationship`, `spouseFamilies`, `stepFamilies`, `tasks`, `uids` – full schema in openapi.json.
+
+| field | since | meaning |
+|---|---:|---|
+| `…facts[].pending` | 28 | `true`: a change waiting for approval, visible only to users whom webtrees shows pending changes, i.e. editors and moderators. |
+| `person.sex` | 28 | The value the user sees in the facts, also while a change of sex is pending. |
+| `…facts[].details` | 37 | The sub-structures without a field of their own (age, cause, phone, e-mail, pedigree, transliterations …) as rows `{tag, label, value, level}`, with label and value as webtrees shows them in the language of the request – a client can show any of them without reading GEDCOM. |
+| `…sortName` | 37 | Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`. |
+| `media[].crop` | 38 | The GEDCOM 7 crop (`2 CROP`) of this link as `{top, left, height, width}` in pixels (a missing value is `null`), else `null` – the part of the image that shows this individual. |
+| `person.thumb` | 39 | Shows the cropped part when the link to the main photo has a crop – see `Portrait`. The same holds for the `thumb` of every individual in the answers that carry one. |
+| `…lifespanGedcom` | 44 | `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers. |
+| `…facts[].nameParts` | 45 | For every `NAME` fact (not only the first) `{prefix, given, nickname, surnamePrefix, surname, suffix, callName}` – the lines `2 NPFX`, `GIVN`, `NICK`, `SPFX`, `SURN`, `NSFX`, `_RUFNAME` as stored, `null` where a line is missing; `null` for other facts. |
+| `…facts[].cause` | 48 | `2 CAUS` as stored, `null` where there is none – `details` still shows it the way webtrees does. |
+| `…facts[].age` | 48 | `2 AGE` as stored, e.g. `72y 3m`, `STILLBORN`; `null` where there is none – `details` still shows it the way webtrees does. |
+| `parentFamilies[].pedigree` | 48 | The relationship of this individual to these parents (`2 PEDI` at its `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …), `null` where there is none. |
+| `…children[].pedigree` | 48 | The same for each child of a family. |
+| `…birth.tag` | 51 | The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary. |
+| `…death.tag` | 51 | The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary. |
+| `…facts[].associates[].age` | 52 | Age of the associate at the event, `null` without both dates. |
+| `…facts[].associates[].relationships` | 52 | `xref` and `name`: the relationship to the individual or, for a family event, to both spouses; empty when the relationship chart is not available to the user. |
+| `…facts[].sources[].event` | 52 | `tag`, `label`, `role` from `3 EVEN`/`4 ROLE` of the citation, else `null`. |
+| `media[].notes` | 52 | The notes of the media object. |
+
+`…` before a field: wherever it occurs in the answer.
 
 ### `GET Family/{tree}`
 

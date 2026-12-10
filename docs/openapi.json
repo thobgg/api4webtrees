@@ -22,7 +22,7 @@
    "get": {
     "operationId": "getInfo",
     "summary": "Entry point: versions, API level, signed-in user, the trees this user can see (with role and rights), CSRF token for POST requests and the largest accepted upload.",
-    "description": "Entry point: versions, API level, signed-in user, the trees this user can see (with role and rights), CSRF token for POST requests and the largest accepted upload. From level 26 also `loginForm`, the settings of the sign-in page: `welcomeMessage`, `isSelfRegistrationAllowed` and `registrationTerms` (`null` when the site shows no terms). `welcomeMessage` and `registrationTerms` are HTML written by the site administrator, in the language of the request – show them as HTML only after sanitising. From level 31 each tree also has `availableModules`: the names of the enabled modules this user can use there (modules with an access level – menus, tabs, footers … – only when it allows the user), so a client can offer e.g. the privacy policy only when that module is on. This makes `Info` longer by one list of module names per tree. From level 37 every fact has `details`: the sub-structures without a field of their own (age, cause, phone, e-mail, pedigree, transliterations …) as rows `{tag, label, value, level}`, with label and value as webtrees shows them in the language of the request – a client can show any of them without reading GEDCOM. `sortName` shows unknown names as `…` instead of `@N.N.`/`@P.N.`. From level 41 `user.language`: the language the signed-in user chose under “My account” (`de`, `en-GB` …; empty for visitors and without a choice of their own), so a client can start in it. From level 48 each tree has `formatText`: `markdown` when webtrees shows the notes and other texts of this tree as Markdown (webtrees' default), empty for plain text – a client can show and print them the same way. From level 51 each tree has `updated`: when the tree was last changed (ISO 8601; from the header the day only), like “last updated” in webtrees' statistics – the last accepted change, else the date in the GEDCOM header; `null` if there is neither.",
+    "description": "Entry point: versions, API level, signed-in user, the trees this user can see (with role and rights), CSRF token for POST requests and the largest accepted upload.",
     "x-api-level": 1,
     "x-minimum-role": "visitor",
     "parameters": [],
@@ -64,7 +64,9 @@
             "registrationTerms",
             "welcomeMessage"
            ],
-           "additionalProperties": false
+           "additionalProperties": false,
+           "description": "Settings of the sign-in page: `welcomeMessage`, `isSelfRegistrationAllowed` and `registrationTerms` (`null` when the site shows no terms). `welcomeMessage` and `registrationTerms` are HTML written by the site administrator, in the language of the request – show them as HTML only after sanitising.",
+           "x-api-level": 26
           },
           "maxUpload": {
            "type": "integer"
@@ -87,7 +89,9 @@
               "type": "array",
               "items": {
                "type": "string"
-              }
+              },
+              "description": "Names of the enabled modules this user can use in the tree (modules with an access level – menus, tabs, footers … – only when it allows the user), so a client can offer e.g. the privacy policy only when that module is on.",
+              "x-api-level": 31
              },
              "canEdit": {
               "type": "boolean"
@@ -102,7 +106,9 @@
               "type": "string"
              },
              "formatText": {
-              "type": "string"
+              "type": "string",
+              "description": "`markdown` when webtrees shows the notes and other texts of this tree as Markdown (webtrees' default), empty for plain text – a client can show and print them the same way.",
+              "x-api-level": 48
              },
              "individuals": {
               "type": "integer"
@@ -129,7 +135,9 @@
               "type": "string"
              },
              "updated": {
-              "type": "string"
+              "type": "string",
+              "description": "When the tree was last changed (ISO 8601; from the header the day only), like “last updated” in webtrees' statistics – the last accepted change, else the date in the GEDCOM header; `null` if there is neither.",
+              "x-api-level": 51
              },
              "userXref": {
               "type": "string"
@@ -164,7 +172,9 @@
              "type": "boolean"
             },
             "language": {
-             "type": "string"
+             "type": "string",
+             "description": "The language the signed-in user chose under “My account” (`de`, `en-GB` …; empty for visitors and without a choice of their own), so a client can start in it.",
+             "x-api-level": 41
             },
             "loggedIn": {
              "type": "boolean"
@@ -210,7 +220,39 @@
        }
       }
      }
-    }
+    },
+    "x-fields": [
+     {
+      "field": "loginForm",
+      "everywhere": false,
+      "since": 26,
+      "meaning": "Settings of the sign-in page: `welcomeMessage`, `isSelfRegistrationAllowed` and `registrationTerms` (`null` when the site shows no terms). `welcomeMessage` and `registrationTerms` are HTML written by the site administrator, in the language of the request – show them as HTML only after sanitising."
+     },
+     {
+      "field": "trees[].availableModules",
+      "everywhere": false,
+      "since": 31,
+      "meaning": "Names of the enabled modules this user can use in the tree (modules with an access level – menus, tabs, footers … – only when it allows the user), so a client can offer e.g. the privacy policy only when that module is on."
+     },
+     {
+      "field": "user.language",
+      "everywhere": false,
+      "since": 41,
+      "meaning": "The language the signed-in user chose under “My account” (`de`, `en-GB` …; empty for visitors and without a choice of their own), so a client can start in it."
+     },
+     {
+      "field": "trees[].formatText",
+      "everywhere": false,
+      "since": 48,
+      "meaning": "`markdown` when webtrees shows the notes and other texts of this tree as Markdown (webtrees' default), empty for plain text – a client can show and print them the same way."
+     },
+     {
+      "field": "trees[].updated",
+      "everywhere": false,
+      "since": 51,
+      "meaning": "When the tree was last changed (ISO 8601; from the header the day only), like “last updated” in webtrees' statistics – the last accepted change, else the date in the GEDCOM header; `null` if there is neither."
+     }
+    ]
    }
   },
   "/module/_api4webtrees_/Individuals/{tree}": {
@@ -695,7 +737,7 @@
    "get": {
     "operationId": "getIndividual",
     "summary": "One individual with facts, parent/spouse/step families, media and – with `relativeTo` – the relationship to another individual.",
-    "description": "One individual with facts, parent/spouse/step families, media and – with `relativeTo` – the relationship to another individual. From level 52 each entry of a fact's `associates` has `age` (age at the event, null without both dates) and `relationships` (`xref` and `name`, to the individual or, for a family event, to both spouses; empty when the relationship chart is not available to the user), each citation has `event` (`tag`, `label`, `role` from `3 EVEN`/`4 ROLE`, else null) and each media entry `notes`, the notes of the media object. From level 28 each fact has `pending` (`true`: a change waiting for approval, visible only to users whom webtrees shows pending changes, i.e. editors and moderators) and `sex` is the value the user sees in the facts, also while a change of sex is pending. From level 38 each media entry has `crop`: the GEDCOM 7 crop (`2 CROP`) of this link as `{top, left, height, width}` in pixels (a missing value is `null`), else `null` – the part of the image that shows this individual. From level 39 a `thumb` (of this individual and of everyone in the answers that carry one) shows that part when the link to the main photo has a crop – see `Portrait`. From level 44 the person (and every individual in lists, families and place answers) has `lifespanGedcom` `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. From level 45 every `NAME` fact (birth name, married name …, not only the first) has `nameParts` `{prefix, given, nickname, surnamePrefix, surname, suffix, callName}` – the lines `2 NPFX`, `GIVN`, `NICK`, `SPFX`, `SURN`, `NSFX`, `_RUFNAME` as stored, `null` where a line is missing; other facts have `nameParts: null`. From level 48 each fact has `cause` and `age` (`2 CAUS`, `2 AGE` as stored, e.g. `72y 3m`, `STILLBORN`; `null` where there is none – `details` still shows them the way webtrees does), and each entry of `parentFamilies` and each child of a family has `pedigree`: the relationship of the child to these parents (`2 PEDI` at its `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …, `null` where there is none). A further name is an ordinary `NAME` fact; its kind (birth name, married name …) is the fact's `type` (`2 TYPE`) with `typeLabel`.",
+    "description": "One individual with facts, parent/spouse/step families, media and – with `relativeTo` – the relationship to another individual. A further name is an ordinary `NAME` fact; its kind (birth name, married name …) is the fact's `type` (`2 TYPE`) with `typeLabel`.",
     "x-api-level": 1,
     "x-minimum-role": "visitor",
     "parameters": [
@@ -872,7 +914,9 @@
               "type": [
                "null",
                "string"
-              ]
+              ],
+              "description": "`2 AGE` as stored, e.g. `72y 3m`, `STILLBORN`; `null` where there is none – `details` still shows it the way webtrees does.",
+              "x-api-level": 48
              },
              "associates": {
               "type": "array",
@@ -886,7 +930,9 @@
                  "type": [
                   "null",
                   "string"
-                 ]
+                 ],
+                 "description": "Age of the associate at the event, `null` without both dates.",
+                 "x-api-level": 52
                 },
                 "label": {
                  "type": "string"
@@ -929,7 +975,9 @@
                    "xref"
                   ],
                   "additionalProperties": false
-                 }
+                 },
+                 "description": "`xref` and `name`: the relationship to the individual or, for a family event, to both spouses; empty when the relationship chart is not available to the user.",
+                 "x-api-level": 52
                 },
                 "role": {
                  "type": "string"
@@ -1014,7 +1062,9 @@
               "type": [
                "null",
                "string"
-              ]
+              ],
+              "description": "`2 CAUS` as stored, `null` where there is none – `details` still shows it the way webtrees does.",
+              "x-api-level": 48
              },
              "date": {
               "type": [
@@ -1072,7 +1122,9 @@
                 "value"
                ],
                "additionalProperties": false
-              }
+              },
+              "description": "The sub-structures without a field of their own (age, cause, phone, e-mail, pedigree, transliterations …) as rows `{tag, label, value, level}`, with label and value as webtrees shows them in the language of the request – a client can show any of them without reading GEDCOM.",
+              "x-api-level": 37
              },
              "extras": {
               "type": "array",
@@ -1186,7 +1238,9 @@
                "surname",
                "surnamePrefix"
               ],
-              "additionalProperties": false
+              "additionalProperties": false,
+              "description": "For every `NAME` fact (not only the first) `{prefix, given, nickname, surnamePrefix, surname, suffix, callName}` – the lines `2 NPFX`, `GIVN`, `NICK`, `SPFX`, `SURN`, `NSFX`, `_RUFNAME` as stored, `null` where a line is missing; `null` for other facts.",
+              "x-api-level": 45
              },
              "noteKinds": {
               "type": "array",
@@ -1202,7 +1256,9 @@
               }
              },
              "pending": {
-              "type": "boolean"
+              "type": "boolean",
+              "description": "`true`: a change waiting for approval, visible only to users whom webtrees shows pending changes, i.e. editors and moderators.",
+              "x-api-level": 28
              },
              "place": {
               "type": [
@@ -1297,7 +1353,9 @@
                   "role",
                   "tag"
                  ],
-                 "additionalProperties": false
+                 "additionalProperties": false,
+                 "description": "`tag`, `label`, `role` from `3 EVEN`/`4 ROLE` of the citation, else `null`.",
+                 "x-api-level": 52
                 },
                 "media": {
                  "type": "array",
@@ -1463,7 +1521,10 @@
            "items": {
             "type": "object",
             "properties": {
-             "crop": {},
+             "crop": {
+              "description": "The GEDCOM 7 crop (`2 CROP`) of this link as `{top, left, height, width}` in pixels (a missing value is `null`), else `null` – the part of the image that shows this individual.",
+              "x-api-level": 38
+             },
              "factId": {
               "type": "string"
              },
@@ -1486,7 +1547,9 @@
               "type": "array",
               "items": {
                "type": "string"
-              }
+              },
+              "description": "The notes of the media object.",
+              "x-api-level": 52
              },
              "path": {
               "type": "string"
@@ -1604,7 +1667,9 @@
                    "additionalProperties": false
                   },
                   "tag": {
-                   "type": "string"
+                   "type": "string",
+                   "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                   "x-api-level": 51
                   }
                  },
                  "required": [
@@ -1795,7 +1860,9 @@
                    "additionalProperties": false
                   },
                   "tag": {
-                   "type": "string"
+                   "type": "string",
+                   "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                   "x-api-level": 51
                   }
                  },
                  "required": [
@@ -1837,7 +1904,9 @@
                   "birth",
                   "death"
                  ],
-                 "additionalProperties": false
+                 "additionalProperties": false,
+                 "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                 "x-api-level": 44
                 },
                 "marriages": {
                  "type": "array",
@@ -1929,7 +1998,9 @@
                  "type": [
                   "null",
                   "string"
-                 ]
+                 ],
+                 "description": "The same for each child of a family.",
+                 "x-api-level": 48
                 },
                 "private": {
                  "type": "boolean"
@@ -1942,7 +2013,9 @@
                  "type": "string"
                 },
                 "sortName": {
-                 "type": "string"
+                 "type": "string",
+                 "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                 "x-api-level": 37
                 },
                 "surname": {
                  "type": "string"
@@ -2000,7 +2073,10 @@
                  "type": "string"
                 },
                 "address": {},
-                "age": {},
+                "age": {
+                 "description": "`2 AGE` as stored, e.g. `72y 3m`, `STILLBORN`; `null` where there is none – `details` still shows it the way webtrees does.",
+                 "x-api-level": 48
+                },
                 "associates": {
                  "type": "array",
                  "items": {
@@ -2010,7 +2086,9 @@
                     "type": "string"
                    },
                    "age": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Age of the associate at the event, `null` without both dates.",
+                    "x-api-level": 52
                    },
                    "label": {
                     "type": "string"
@@ -2048,7 +2126,9 @@
                       "xref"
                      ],
                      "additionalProperties": false
-                    }
+                    },
+                    "description": "`xref` and `name`: the relationship to the individual or, for a family event, to both spouses; empty when the relationship chart is not available to the user.",
+                    "x-api-level": 52
                    },
                    "role": {
                     "type": "string"
@@ -2082,7 +2162,10 @@
                   "additionalProperties": false
                  }
                 },
-                "cause": {},
+                "cause": {
+                 "description": "`2 CAUS` as stored, `null` where there is none – `details` still shows it the way webtrees does.",
+                 "x-api-level": 48
+                },
                 "date": {
                  "type": [
                   "null",
@@ -2116,7 +2199,9 @@
                 },
                 "details": {
                  "type": "array",
-                 "items": {}
+                 "items": {},
+                 "description": "The sub-structures without a field of their own (age, cause, phone, e-mail, pedigree, transliterations …) as rows `{tag, label, value, level}`, with label and value as webtrees shows them in the language of the request – a client can show any of them without reading GEDCOM.",
+                 "x-api-level": 37
                 },
                 "extras": {
                  "type": "array",
@@ -2192,7 +2277,10 @@
                 "label": {
                  "type": "string"
                 },
-                "nameParts": {},
+                "nameParts": {
+                 "description": "For every `NAME` fact (not only the first) `{prefix, given, nickname, surnamePrefix, surname, suffix, callName}` – the lines `2 NPFX`, `GIVN`, `NICK`, `SPFX`, `SURN`, `NSFX`, `_RUFNAME` as stored, `null` where a line is missing; `null` for other facts.",
+                 "x-api-level": 45
+                },
                 "noteKinds": {
                  "type": "array",
                  "items": {
@@ -2207,7 +2295,9 @@
                  }
                 },
                 "pending": {
-                 "type": "boolean"
+                 "type": "boolean",
+                 "description": "`true`: a change waiting for approval, visible only to users whom webtrees shows pending changes, i.e. editors and moderators.",
+                 "x-api-level": 28
                 },
                 "place": {
                  "type": [
@@ -2278,7 +2368,10 @@
                     ],
                     "additionalProperties": false
                    },
-                   "event": {},
+                   "event": {
+                    "description": "`tag`, `label`, `role` from `3 EVEN`/`4 ROLE` of the citation, else `null`.",
+                    "x-api-level": 52
+                   },
                    "media": {
                     "type": "array",
                     "items": {
@@ -2474,7 +2567,9 @@
                   "additionalProperties": false
                  },
                  "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                  "x-api-level": 51
                  }
                 },
                 "required": [
@@ -2665,7 +2760,9 @@
                   "additionalProperties": false
                  },
                  "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                  "x-api-level": 51
                  }
                 },
                 "required": [
@@ -2704,7 +2801,9 @@
                  "birth",
                  "death"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                "x-api-level": 44
                },
                "name": {
                 "type": "string"
@@ -2734,7 +2833,9 @@
                 "type": "string"
                },
                "sortName": {
-                "type": "string"
+                "type": "string",
+                "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                "x-api-level": 37
                },
                "surname": {
                 "type": "string"
@@ -2847,7 +2948,9 @@
               "type": [
                "null",
                "string"
-              ]
+              ],
+              "description": "The relationship of this individual to these parents (`2 PEDI` at its `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …), `null` where there is none.",
+              "x-api-level": 48
              },
              "spouse": {},
              "uids": {
@@ -2923,7 +3026,9 @@
                   "additionalProperties": false
                  },
                  "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                  "x-api-level": 51
                  }
                 },
                 "required": [
@@ -3111,7 +3216,9 @@
                   "additionalProperties": false
                  },
                  "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                  "x-api-level": 51
                  }
                 },
                 "required": [
@@ -3150,7 +3257,9 @@
                  "birth",
                  "death"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                "x-api-level": 44
                },
                "name": {
                 "type": "string"
@@ -3178,7 +3287,9 @@
                 "type": "string"
                },
                "sortName": {
-                "type": "string"
+                "type": "string",
+                "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                "x-api-level": 37
                },
                "surname": {
                 "type": "string"
@@ -3306,7 +3417,9 @@
                "additionalProperties": false
               },
               "tag": {
-               "type": "string"
+               "type": "string",
+               "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+               "x-api-level": 51
               }
              },
              "required": [
@@ -3497,7 +3610,9 @@
                "additionalProperties": false
               },
               "tag": {
-               "type": "string"
+               "type": "string",
+               "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+               "x-api-level": 51
               }
              },
              "required": [
@@ -3536,7 +3651,9 @@
               "birth",
               "death"
              ],
-             "additionalProperties": false
+             "additionalProperties": false,
+             "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+             "x-api-level": 44
             },
             "name": {
              "type": "string"
@@ -3563,10 +3680,14 @@
              }
             },
             "sex": {
-             "type": "string"
+             "type": "string",
+             "description": "The value the user sees in the facts, also while a change of sex is pending.",
+             "x-api-level": 28
             },
             "sortName": {
-             "type": "string"
+             "type": "string",
+             "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+             "x-api-level": 37
             },
             "surname": {
              "type": "string"
@@ -3575,7 +3696,9 @@
              "type": [
               "null",
               "string"
-             ]
+             ],
+             "description": "Shows the cropped part when the link to the main photo has a crop – see `Portrait`. The same holds for the `thumb` of every individual in the answers that carry one.",
+             "x-api-level": 39
             },
             "url": {
              "type": "string"
@@ -3689,7 +3812,9 @@
                    "additionalProperties": false
                   },
                   "tag": {
-                   "type": "string"
+                   "type": "string",
+                   "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                   "x-api-level": 51
                   }
                  },
                  "required": [
@@ -3880,7 +4005,9 @@
                    "additionalProperties": false
                   },
                   "tag": {
-                   "type": "string"
+                   "type": "string",
+                   "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                   "x-api-level": 51
                   }
                  },
                  "required": [
@@ -3922,7 +4049,9 @@
                   "birth",
                   "death"
                  ],
-                 "additionalProperties": false
+                 "additionalProperties": false,
+                 "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                 "x-api-level": 44
                 },
                 "marriages": {
                  "type": "array",
@@ -4014,7 +4143,9 @@
                  "type": [
                   "null",
                   "string"
-                 ]
+                 ],
+                 "description": "The same for each child of a family.",
+                 "x-api-level": 48
                 },
                 "private": {
                  "type": "boolean"
@@ -4027,7 +4158,9 @@
                  "type": "string"
                 },
                 "sortName": {
-                 "type": "string"
+                 "type": "string",
+                 "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                 "x-api-level": 37
                 },
                 "surname": {
                  "type": "string"
@@ -4085,7 +4218,10 @@
                  "type": "string"
                 },
                 "address": {},
-                "age": {},
+                "age": {
+                 "description": "`2 AGE` as stored, e.g. `72y 3m`, `STILLBORN`; `null` where there is none – `details` still shows it the way webtrees does.",
+                 "x-api-level": 48
+                },
                 "associates": {
                  "type": "array",
                  "items": {
@@ -4095,7 +4231,9 @@
                     "type": "string"
                    },
                    "age": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Age of the associate at the event, `null` without both dates.",
+                    "x-api-level": 52
                    },
                    "label": {
                     "type": "string"
@@ -4133,7 +4271,9 @@
                       "xref"
                      ],
                      "additionalProperties": false
-                    }
+                    },
+                    "description": "`xref` and `name`: the relationship to the individual or, for a family event, to both spouses; empty when the relationship chart is not available to the user.",
+                    "x-api-level": 52
                    },
                    "role": {
                     "type": "string"
@@ -4167,7 +4307,10 @@
                   "additionalProperties": false
                  }
                 },
-                "cause": {},
+                "cause": {
+                 "description": "`2 CAUS` as stored, `null` where there is none – `details` still shows it the way webtrees does.",
+                 "x-api-level": 48
+                },
                 "date": {
                  "type": [
                   "null",
@@ -4201,7 +4344,9 @@
                 },
                 "details": {
                  "type": "array",
-                 "items": {}
+                 "items": {},
+                 "description": "The sub-structures without a field of their own (age, cause, phone, e-mail, pedigree, transliterations …) as rows `{tag, label, value, level}`, with label and value as webtrees shows them in the language of the request – a client can show any of them without reading GEDCOM.",
+                 "x-api-level": 37
                 },
                 "extras": {
                  "type": "array",
@@ -4255,7 +4400,10 @@
                 "label": {
                  "type": "string"
                 },
-                "nameParts": {},
+                "nameParts": {
+                 "description": "For every `NAME` fact (not only the first) `{prefix, given, nickname, surnamePrefix, surname, suffix, callName}` – the lines `2 NPFX`, `GIVN`, `NICK`, `SPFX`, `SURN`, `NSFX`, `_RUFNAME` as stored, `null` where a line is missing; `null` for other facts.",
+                 "x-api-level": 45
+                },
                 "noteKinds": {
                  "type": "array",
                  "items": {
@@ -4270,7 +4418,9 @@
                  }
                 },
                 "pending": {
-                 "type": "boolean"
+                 "type": "boolean",
+                 "description": "`true`: a change waiting for approval, visible only to users whom webtrees shows pending changes, i.e. editors and moderators.",
+                 "x-api-level": 28
                 },
                 "place": {
                  "type": [
@@ -4341,7 +4491,10 @@
                     ],
                     "additionalProperties": false
                    },
-                   "event": {},
+                   "event": {
+                    "description": "`tag`, `label`, `role` from `3 EVEN`/`4 ROLE` of the citation, else `null`.",
+                    "x-api-level": 52
+                   },
                    "media": {
                     "type": "array",
                     "items": {
@@ -4540,7 +4693,9 @@
                   "additionalProperties": false
                  },
                  "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                  "x-api-level": 51
                  }
                 },
                 "required": [
@@ -4731,7 +4886,9 @@
                   "additionalProperties": false
                  },
                  "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                  "x-api-level": 51
                  }
                 },
                 "required": [
@@ -4770,7 +4927,9 @@
                  "birth",
                  "death"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                "x-api-level": 44
                },
                "name": {
                 "type": "string"
@@ -4800,7 +4959,9 @@
                 "type": "string"
                },
                "sortName": {
-                "type": "string"
+                "type": "string",
+                "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                "x-api-level": 37
                },
                "surname": {
                 "type": "string"
@@ -4973,7 +5134,9 @@
                   "additionalProperties": false
                  },
                  "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                  "x-api-level": 51
                  }
                 },
                 "required": [
@@ -5161,7 +5324,9 @@
                   "additionalProperties": false
                  },
                  "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                  "x-api-level": 51
                  }
                 },
                 "required": [
@@ -5200,7 +5365,9 @@
                  "birth",
                  "death"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                "x-api-level": 44
                },
                "name": {
                 "type": "string"
@@ -5230,7 +5397,9 @@
                 "type": "string"
                },
                "sortName": {
-                "type": "string"
+                "type": "string",
+                "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                "x-api-level": 37
                },
                "surname": {
                 "type": "string"
@@ -5349,7 +5518,9 @@
                   "additionalProperties": false
                  },
                  "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                  "x-api-level": 51
                  }
                 },
                 "required": [
@@ -5537,7 +5708,9 @@
                   "additionalProperties": false
                  },
                  "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                  "x-api-level": 51
                  }
                 },
                 "required": [
@@ -5576,7 +5749,9 @@
                  "birth",
                  "death"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                "x-api-level": 44
                },
                "name": {
                 "type": "string"
@@ -5604,7 +5779,9 @@
                 "type": "string"
                },
                "sortName": {
-                "type": "string"
+                "type": "string",
+                "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                "x-api-level": 37
                },
                "surname": {
                 "type": "string"
@@ -5744,7 +5921,9 @@
                   "additionalProperties": false
                  },
                  "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary.",
+                  "x-api-level": 51
                  }
                 },
                 "required": [
@@ -5829,7 +6008,9 @@
                  },
                  "place": {},
                  "tag": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary.",
+                  "x-api-level": 51
                  }
                 },
                 "required": [
@@ -5865,7 +6046,9 @@
                  "birth",
                  "death"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "description": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers.",
+                "x-api-level": 44
                },
                "name": {
                 "type": "string"
@@ -5888,7 +6071,9 @@
                 "type": "string"
                },
                "sortName": {
-                "type": "string"
+                "type": "string",
+                "description": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`.",
+                "x-api-level": 37
                },
                "surname": {
                 "type": "string"
@@ -6197,7 +6382,117 @@
        }
       }
      }
-    }
+    },
+    "x-fields": [
+     {
+      "field": "facts[].pending",
+      "everywhere": true,
+      "since": 28,
+      "meaning": "`true`: a change waiting for approval, visible only to users whom webtrees shows pending changes, i.e. editors and moderators."
+     },
+     {
+      "field": "person.sex",
+      "everywhere": false,
+      "since": 28,
+      "meaning": "The value the user sees in the facts, also while a change of sex is pending."
+     },
+     {
+      "field": "facts[].details",
+      "everywhere": true,
+      "since": 37,
+      "meaning": "The sub-structures without a field of their own (age, cause, phone, e-mail, pedigree, transliterations …) as rows `{tag, label, value, level}`, with label and value as webtrees shows them in the language of the request – a client can show any of them without reading GEDCOM."
+     },
+     {
+      "field": "sortName",
+      "everywhere": true,
+      "since": 37,
+      "meaning": "Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`."
+     },
+     {
+      "field": "media[].crop",
+      "everywhere": false,
+      "since": 38,
+      "meaning": "The GEDCOM 7 crop (`2 CROP`) of this link as `{top, left, height, width}` in pixels (a missing value is `null`), else `null` – the part of the image that shows this individual."
+     },
+     {
+      "field": "person.thumb",
+      "everywhere": false,
+      "since": 39,
+      "meaning": "Shows the cropped part when the link to the main photo has a crop – see `Portrait`. The same holds for the `thumb` of every individual in the answers that carry one."
+     },
+     {
+      "field": "lifespanGedcom",
+      "everywhere": true,
+      "since": 44,
+      "meaning": "`{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. Also in every individual in lists, families and place answers."
+     },
+     {
+      "field": "facts[].nameParts",
+      "everywhere": true,
+      "since": 45,
+      "meaning": "For every `NAME` fact (not only the first) `{prefix, given, nickname, surnamePrefix, surname, suffix, callName}` – the lines `2 NPFX`, `GIVN`, `NICK`, `SPFX`, `SURN`, `NSFX`, `_RUFNAME` as stored, `null` where a line is missing; `null` for other facts."
+     },
+     {
+      "field": "facts[].cause",
+      "everywhere": true,
+      "since": 48,
+      "meaning": "`2 CAUS` as stored, `null` where there is none – `details` still shows it the way webtrees does."
+     },
+     {
+      "field": "facts[].age",
+      "everywhere": true,
+      "since": 48,
+      "meaning": "`2 AGE` as stored, e.g. `72y 3m`, `STILLBORN`; `null` where there is none – `details` still shows it the way webtrees does."
+     },
+     {
+      "field": "parentFamilies[].pedigree",
+      "everywhere": false,
+      "since": 48,
+      "meaning": "The relationship of this individual to these parents (`2 PEDI` at its `1 FAMC`: `BIRTH`, `ADOPTED`, `FOSTER` …), `null` where there is none."
+     },
+     {
+      "field": "children[].pedigree",
+      "everywhere": true,
+      "since": 48,
+      "meaning": "The same for each child of a family."
+     },
+     {
+      "field": "birth.tag",
+      "everywhere": true,
+      "since": 51,
+      "meaning": "The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary."
+     },
+     {
+      "field": "death.tag",
+      "everywhere": true,
+      "since": 51,
+      "meaning": "The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary."
+     },
+     {
+      "field": "facts[].associates[].age",
+      "everywhere": true,
+      "since": 52,
+      "meaning": "Age of the associate at the event, `null` without both dates."
+     },
+     {
+      "field": "facts[].associates[].relationships",
+      "everywhere": true,
+      "since": 52,
+      "meaning": "`xref` and `name`: the relationship to the individual or, for a family event, to both spouses; empty when the relationship chart is not available to the user."
+     },
+     {
+      "field": "facts[].sources[].event",
+      "everywhere": true,
+      "since": 52,
+      "meaning": "`tag`, `label`, `role` from `3 EVEN`/`4 ROLE` of the citation, else `null`."
+     },
+     {
+      "field": "media[].notes",
+      "everywhere": false,
+      "since": 52,
+      "meaning": "The notes of the media object."
+     }
+    ]
    }
   },
   "/module/_api4webtrees_/Family/{tree}": {
