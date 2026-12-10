@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.41.0 – not yet released
+## 1.41.0 – 2026-12-10
 Levels 54 to 60 in one release: seven new read routes, and two fixes for trees imported from Heredis. Everything is
 additive – existing answers keep their fields.
 
