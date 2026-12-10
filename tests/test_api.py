@@ -882,6 +882,15 @@ class StufeDreissig(unittest.TestCase):
             self.assertEqual((0, 0, 0, 0), (n2["moreIndividuals"], n2["moreFamilies"], n2["moreSources"], n2["moreMedia"]))
             self.assertEqual(["S1"], [x["xref"] for x in s.get("Note", "gedcoml", xref="N1").json["sources"]])
             self.assertEqual("not-found", s.get("Note", "gedcoml", xref="N999").json["error"])
+            # Stufe 61: eine gemeinsame Notiz am Ereignis (2 NOTE @N2@) nennt ihre Kennung, eine Textnotiz null
+            fakten = s.get("Individual", "gedcoml", xref="I1").json["facts"]
+            beruf = [f for f in fakten if f["tag"] == "OCCU"][0]
+            self.assertEqual(["N2"], beruf["noteXrefs"], beruf)
+            self.assertEqual(n2["text"], beruf["notes"][0])
+            for f in fakten:
+                self.assertEqual(len(f["notes"]), len(f["noteXrefs"]), f)
+            alle = [f for x in ("I1", "I2", "I3") for f in s.get("Individual", "gedcoml", xref=x).json.get("facts", []) if f["id"] != beruf["id"]]
+            self.assertEqual(set(), {x for f in alle if f["tag"] != "OCCU" for x in f["noteXrefs"]} - {None}, "Textnotizen ohne Kennung")
             # gedcoml ist ein privater Baum: Besucher schickt webtrees zur Anmeldung, eine JSON-Antwort gibt es nicht
             self.assertIsNone(U.sitzung().get("Notes", "gedcoml").json)
         finally:
@@ -1087,7 +1096,7 @@ class StufeZweiundfuenfzig(unittest.TestCase):
     """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
 
     def test_stufe(self):
-        self.assertEqual(60, U.sitzung(None).get("Info").json["api"])
+        self.assertEqual(61, U.sitzung(None).get("Info").json["api"])
 
     def test_beteiligte_mit_alter_und_verwandtschaft(self):
         person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json

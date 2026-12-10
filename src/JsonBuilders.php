@@ -379,7 +379,7 @@ trait JsonBuilders
 
             $place = $fact->place();
             $type  = $fact->attribute('TYPE');
-            [$notes, $kinds, $free] = $this->factNotesJson($fact, $tree);
+            [$notes, $kinds, $free, $note_xrefs] = $this->factNotesJson($fact, $tree);
 
             $data[] = [
                 'id'             => $fact->id(),
@@ -409,6 +409,9 @@ trait JsonBuilders
                 'extras'         => $this->gedcomLExtras($fact->gedcom()),
                 'notes'          => $notes,
                 'noteKinds'      => $kinds,
+                // Ab Stufe 61: je Notiz die Kennung des Notiz-Datensatzes, wenn sie am Ereignis als Verweis haengt
+                // (2 NOTE @N1@), sonst null - fuer den Verweis auf GET Note. Gleiche Reihenfolge wie notes.
+                'noteXrefs'      => $note_xrefs,
                 'sources'        => $this->factSources($fact, $tree),
                 'associates'     => $this->factAssociates($fact, $tree),
                 'freeAssociates' => $free,
@@ -1059,6 +1062,7 @@ trait JsonBuilders
     {
         $notes = [];
         $kinds = [];
+        $xrefs = [];
         $free  = [];
 
         foreach (['_GODP' => 'godparent', '_WITN' => 'witness'] as $tag => $role) {
@@ -1068,14 +1072,15 @@ trait JsonBuilders
             }
         }
 
-        foreach ($this->notesFromBlock($fact->gedcom(), 2, $tree) as $text) {
+        foreach ($this->notesWithXrefs($fact->gedcom(), 2, $tree) as [$text, $xref]) {
             $entries = $this->freeAssociates($text);
             $notes[] = $text;
+            $xrefs[] = $xref;
             $kinds[] = $entries === null ? 'note' : 'associates';
             $free    = [...$free, ...$entries ?? []];
         }
 
-        return [$notes, $kinds, $free];
+        return [$notes, $kinds, $free, $xrefs];
     }
 
     /**
@@ -1086,18 +1091,31 @@ trait JsonBuilders
      */
     private function notesFromBlock(string $block, int $level, Tree $tree): array
     {
+        return array_map(static fn (array $note): string => $note[0], $this->notesWithXrefs($block, $level, $tree));
+    }
+
+    /**
+     * Wie notesFromBlock(), je Notiz mit der Kennung des Notiz-Datensatzes (null bei einer Notiz als Text).
+     *
+     * @return array<int,array{0:string,1:string|null}>
+     */
+    private function notesWithXrefs(string $block, int $level, Tree $tree): array
+    {
         $notes = [];
 
         foreach (GedcomText::subrecords($block, $level, 'NOTE') as [$value, $sub]) {
+            $xref = null;
+
             if (preg_match('/^@([^@]+)@$/', trim($value), $match) === 1) {
                 $note = Registry::noteFactory()->make($match[1], $tree);
                 $text = $note instanceof Note && $note->canShow() ? $note->getNote() : '';
+                $xref = $match[1];
             } else {
                 $text = GedcomText::withContinuations($value, $sub, $level);
             }
 
             if (trim($text) !== '') {
-                $notes[] = $text;
+                $notes[] = [$text, $xref];
             }
         }
 

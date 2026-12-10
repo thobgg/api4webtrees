@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.42.0 – not yet released
+**Level 61 – a shared note at an event names its identifier.**
+A field. Every fact now has `noteXrefs`, in the order of `notes`: the identifier of the shared note when the note hangs
+at the event as a link (`2 NOTE @N1@`), else `null`. So far only a note at the record itself (`1 NOTE @N1@`) named it
+(`noteXref`); from an event a client could not link to `GET Note`.
+
 ## 1.41.0 – 2026-12-10
 Levels 54 to 60 in one release: seven new read routes, and two fixes for trees imported from Heredis. Everything is
 additive – existing answers keep their fields.

@@ -508,6 +508,8 @@ FELDER = {
         ("*.facts[].pending", 28, "`true`: a change waiting for approval, visible only to users whom webtrees shows "
          "pending changes, i.e. editors and moderators."),
         ("person.sex", 28, "The value the user sees in the facts, also while a change of sex is pending."),
+        ("*.facts[].noteXrefs", 61, "For each entry of `notes` the identifier of the shared note when the note hangs at "
+         "the event as a link (`2 NOTE @N1@`), else `null` – for a link to `GET Note`. Same order as `notes`."),
         ("*.facts[].details", 37, "The sub-structures without a field of their own (age, cause, phone, e-mail, pedigree, "
          "transliterations …) as rows `{tag, label, value, level}`, with label and value as webtrees shows them in the "
          "language of the request – a client can show any of them without reading GEDCOM."),
