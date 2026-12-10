@@ -1023,7 +1023,7 @@ trait ReadActions
     }
 
     /**
-     * Verwandtschaft zweier Personen (ab Stufe 13): ?xref1=I1&xref2=I2[&ancestors=1]
+     * Verwandtschaft zweier Personen (ab Stufe 13): ?xref1=I1&xref2=I2[&ancestors=1][&recursion=N]
      *
      * Wie das Diagramm "Verwandtschaft" von webtrees: kuerzeste Wege ueber die Familien (Dijkstra ueber FAMS/FAMC),
      * hoechstens MAX_RELATIONSHIP_PATHS davon. Bei Ahnenschwund gibt es mehrere gleich kurze Wege. Je Weg die Schritte
@@ -1033,6 +1033,10 @@ trait ReadActions
      * Datenschutz wie im Diagramm: das Diagramm muss fuer den Benutzer freigegeben sein, beide Personen sichtbar (oder
      * die Baumeinstellung "private Verwandtschaften zeigen" an). Personen unterwegs erscheinen, wie im Diagramm, als
      * Kurzfassung - fuer nicht sichtbare also "Privat" ohne Daten. "Nur ueber Vorfahren" des Baums gilt auch hier.
+     *
+     * Ab Stufe 54 recursion=N: auch Umwege, wie "Alle moeglichen Beziehungen finden" im Diagramm - N ist die Zahl der
+     * Familien, die die Suche gleichzeitig umgehen darf, begrenzt durch die Baumeinstellung RELATIONSHIP_RECURSION.
+     * Ohne Angabe 0: nur die kuerzesten Wege, wie bisher. Dann hoechstens MAX_RELATIONSHIP_DETOUR_PATHS Wege.
      */
     public function getRelationshipAction(ServerRequestInterface $request): ResponseInterface
     {
@@ -1062,7 +1066,13 @@ trait ReadActions
         $ancestors = $tree->getPreference('RELATIONSHIP_ANCESTORS', RelationshipsChartModule::DEFAULT_ANCESTORS) === '1'
             || $params->boolean('ancestors', false);
 
-        $all   = $first->xref() === $second->xref() ? [[$first->xref()]] : $this->relationshipPaths($first, $second, $ancestors);
+        $max_recursion = max(0, (int) $tree->getPreference('RELATIONSHIP_RECURSION', RelationshipsChartModule::DEFAULT_RECURSION));
+        // Eigener Validator: an $params haengt noch die Regel isXref() der beiden Kennungen.
+        $recursion     = min($max_recursion, max(0, Validator::queryParams($request)->integer('recursion', 0)));
+        $limit         = $recursion > 0 ? self::MAX_RELATIONSHIP_DETOUR_PATHS : self::MAX_RELATIONSHIP_PATHS;
+        $cut           = false;
+
+        $all   = $first->xref() === $second->xref() ? [[$first->xref()]] : $this->relationshipPaths($first, $second, $ancestors, $recursion, $limit + 1, $cut);
         $paths = [];
 
         foreach ($all as $path) {
@@ -1073,7 +1083,7 @@ trait ReadActions
                 $paths[] = $json;
             }
 
-            if (count($paths) === self::MAX_RELATIONSHIP_PATHS) {
+            if (count($paths) === $limit) {
                 break;
             }
         }
@@ -1083,17 +1093,24 @@ trait ReadActions
             'xref2'     => $second->xref(),
             'ancestors' => $ancestors,
             'paths'     => $paths,
-            'more'      => count($all) > count($paths),
+            'more'      => $cut || count($all) > count($paths),
+            'recursion'    => $recursion,
+            'maxRecursion' => $max_recursion,
         ]);
     }
 
     /**
-     * Die kuerzesten Wege von $first zu $second als abwechselnde Liste Person, Familie, Person ... - der Graph wie in
-     * RelationshipsChartModule::calculateRelationships() (dort privat, deshalb hier nachgebaut, ohne die Umwege).
+     * Die kuerzesten Wege von $first zu $second als abwechselnde Liste Person, Familie, Person ... - Graph und Suche
+     * wie in RelationshipsChartModule::calculateRelationships() (dort privat, deshalb hier nachgebaut).
+     *
+     * Mit $recursion > 0 auch Umwege, in der Reihenfolge des Diagramms: fuer jeden gefundenen Weg wird der Reihe nach
+     * eine seiner Familien gesperrt und neu gesucht; $recursion ist die Zahl der zugleich gesperrten Familien. Jede
+     * Sperrliste loest eine Suche ueber den ganzen Baum aus - darum endet die Suche, sobald $stop Wege gefunden sind,
+     * spaetestens nach MAX_RELATIONSHIP_SEARCHES Sperrlisten ($cut wird dann true).
      *
      * @return list<list<string>>
      */
-    private function relationshipPaths(Individual $first, Individual $second, bool $ancestors): array
+    private function relationshipPaths(Individual $first, Individual $second, bool $ancestors, int $recursion = 0, int $stop = PHP_INT_MAX, bool &$cut = false): array
     {
         $tree_id = $first->tree()->id();
         $rows    = DB::table('link')
@@ -1118,13 +1135,58 @@ trait ReadActions
             return [];
         }
 
-        $paths = [];
+        $dijkstra = new Dijkstra($graph);
+        $paths    = [];
+        $queue    = [];
+        $tried    = [];
+        $done     = 0;
 
-        foreach ((new Dijkstra($graph))->shortestPaths($first->xref(), $second->xref()) as $path) {
-            // Die Bibliothek macht aus Kennungen wie "123" Zahlen.
-            $path = array_map(static fn ($xref): string => (string) $xref, $path);
+        foreach ($dijkstra->shortestPaths($first->xref(), $second->xref()) as $shortest) {
+            $queue[] = ['path' => $shortest, 'exclude' => []];
 
-            $paths[implode('-', $path)] = $path;
+            // Jeden Weg der Schlange einmal ansehen; Umwege haengen sich hinten an.
+            for (; $done < count($queue); $done++) {
+                $next = $queue[$done];
+                // Die Bibliothek macht aus Kennungen wie "123" Zahlen.
+                $path = array_map(static fn ($xref): string => (string) $xref, $next['path']);
+
+                $paths[implode('-', $path)] = $path;
+
+                if ($recursion > 0 && count($paths) >= $stop) {
+                    break 2;
+                }
+
+                // Fuer jede Familie des Wegs (von hinten): sperren und neu suchen.
+                for ($n = count($path) - 2; $n >= 1; $n -= 2) {
+                    $exclude = $next['exclude'];
+
+                    if (count($exclude) >= $recursion) {
+                        continue;
+                    }
+
+                    $exclude[] = $path[$n];
+                    sort($exclude);
+                    $key = implode('-', $exclude);
+
+                    // Jede Sperrliste nur einmal.
+                    if (isset($tried[$key])) {
+                        continue;
+                    }
+
+                    $tried[$key] = true;
+
+                    // Obergrenze der Suchlaeufe: was bis dahin gefunden ist, gilt; "more" meldet den Abbruch.
+                    if (count($tried) > self::MAX_RELATIONSHIP_SEARCHES) {
+                        $cut = true;
+
+                        break 3;
+                    }
+
+                    foreach ($dijkstra->shortestPaths($first->xref(), $second->xref(), $exclude) as $detour) {
+                        $queue[] = ['path' => $detour, 'exclude' => $exclude];
+                    }
+                }
+            }
         }
 
         return array_values($paths);

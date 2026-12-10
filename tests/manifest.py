@@ -100,8 +100,15 @@ ROUTEN = [
      [XREF, P("generations", "1–10, default 3", "integer")], None),
     ("get", "Relationship", True, 13, "visitor",
      "How two individuals are related – shortest paths through the families like the webtrees chart "
-     "“Relationships”, at most 5, each step with its relation and label.",
-     [P("xref1", "From", pflicht=True), P("xref2", "To", pflicht=True), P("ancestors", "`1`: only via common ancestors", "integer")], None),
+     "“Relationships”, at most 5; each path with its name (what `xref2` is to `xref1`), the common ancestors and the "
+     "steps, each step with the person and its `relation` to the one before (`father`, `wife`, `brother` …). From "
+     "level 54 `recursion` also finds detours, like “Find all possible relationships” in the chart: the number of "
+     "families the search may avoid at the same time, limited by the tree's setting; then at most 20 paths, the "
+     "shortest first. The answer names the `recursion` used and `maxRecursion`, the highest value the tree allows "
+     "(0: only the closest relationships). `more` tells that there are further paths or that the search stopped at its "
+     "limit of 200 searches.",
+     [P("xref1", "From", pflicht=True), P("xref2", "To", pflicht=True), P("ancestors", "`1`: only via common ancestors", "integer"),
+      P("recursion", "0–99, default 0: also detours (level 54)", "integer")], None),
     ("get", "Export", True, 17, "visitor",
      "The whole visible tree page by page (250 records): first individuals, then families, linked by identifiers "
      "only. Individuals and families that are linked but not visible come as placeholders (`private: true`).",
@@ -613,7 +620,8 @@ def falkenrath_einspielen():
 def falkenrath_aufrufe():
     b = "falkenrath"
     personen = ["I1", "I2", "I21", "I22", "I54", "I130", "I206"] + [f"I{n}" for n in range(3, 60, 4)]
-    aufrufe = [("Individuals", b, {}), ("Individuals", b, {"page": 2}), ("Individuals", b, {"q": "Falkenrath"}),
+    aufrufe = [("Relationship", b, {"xref1": "I147", "xref2": "I130", "recursion": 99}),
+               ("Individuals", b, {}), ("Individuals", b, {"page": 2}), ("Individuals", b, {"q": "Falkenrath"}),
                ("Individuals", b, {"surnames": 1}), ("Individuals", b, {"surname": "Falkenrath"}),
                ("Individuals", b, {"q": "Bienenbüttel", "scope": "all"})]
     for x in personen:

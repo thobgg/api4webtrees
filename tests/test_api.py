@@ -620,6 +620,25 @@ class StufeDreissig(unittest.TestCase):
         finally:
             s.post("Reject", "testbaum", {}, xref="I4")
 
+    def test_verwandtschaft_umwege(self):
+        """recursion (Stufe 54): ohne Angabe wie bisher, begrenzt durch die Einstellung des Baums."""
+        s = U.sitzung("admin")
+        ohne = s.get("Relationship", "testbaum", xref1="I3", xref2="I5").json
+        self.assertEqual((0, 99, False), (ohne["recursion"], ohne["maxRecursion"], ohne["more"]), ohne)
+        self.assertEqual(1, len(ohne["paths"]))
+        mit = s.get("Relationship", "testbaum", xref1="I3", xref2="I5", recursion=99).json
+        self.assertEqual((99, 99), (mit["recursion"], mit["maxRecursion"]))
+        # Der Testbaum hat keine zweite Verbindung: auch mit Umwegen bleibt es bei dem einen Weg.
+        self.assertEqual(ohne["paths"], mit["paths"])
+        self.assertEqual(0, s.get("Relationship", "testbaum", xref1="I3", xref2="I5", recursion="x").json["recursion"], "keine Zahl: wie ohne Angabe")
+        self.assertEqual(0, s.get("Relationship", "testbaum", xref1="I3", xref2="I5", recursion=-3).json["recursion"])
+        umgebung.wt("tree-setting", "testbaum", "RELATIONSHIP_RECURSION", "1")
+        try:
+            r = s.get("Relationship", "testbaum", xref1="I3", xref2="I5", recursion=99).json
+            self.assertEqual((1, 1), (r["recursion"], r["maxRecursion"]), "die Einstellung des Baums begrenzt")
+        finally:
+            umgebung.wt("tree-setting", "testbaum", "RELATIONSHIP_RECURSION", "99")
+
     def test_reihenfolge(self):
         s = U.sitzung("admin")
         vorher = [c["xref"] for c in s.get("Family", "testbaum", xref="F1").json["children"]]
@@ -789,7 +808,7 @@ class StufeZweiundfuenfzig(unittest.TestCase):
     """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
 
     def test_stufe(self):
-        self.assertEqual(53, U.sitzung(None).get("Info").json["api"])
+        self.assertEqual(54, U.sitzung(None).get("Info").json["api"])
 
     def test_beteiligte_mit_alter_und_verwandtschaft(self):
         person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json

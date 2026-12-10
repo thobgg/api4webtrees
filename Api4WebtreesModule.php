@@ -86,7 +86,7 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
     // unter diesem Namen liegen bei Bestandsinstallationen noch die Einstellungen (siehe boot()).
     public const string OLD_MODULE_NAME = '_webtreesand-api_';
     // Was welche Stufe gebracht hat, steht in docs/API.md (Spalte "since") und in CHANGELOG.md.
-    public const int    API_VERSION = 53;
+    public const int    API_VERSION = 54;
 
     /** Benutzereinstellung je Baum: die Merkliste als Liste von Personenkennungen. */
     private const string BOOKMARKS_PREF = 'api4webtrees_bookmarks';
@@ -133,6 +133,11 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
     private const int MAX_DESCENDANTS_GEN = 10;
     // Relationship: so viele gleich kurze Wege hoechstens (Ahnenschwund kann viele ergeben)
     private const int MAX_RELATIONSHIP_PATHS = 5;
+    // ... und so viele Wege hoechstens, wenn auch Umwege gesucht werden (recursion > 0)
+    private const int MAX_RELATIONSHIP_DETOUR_PATHS = 20;
+    // ... und so viele Suchlaeufe hoechstens: jede gesperrte Kombination von Familien ist eine Suche ueber den ganzen
+    // Baum. Im Demo-Baum Falkenrath (492 Personen) brauchten 400 zufaellige Paare hoechstens 85, im Mittel 11.
+    private const int MAX_RELATIONSHIP_SEARCHES = 200;
     // Export: Datensaetze je Seite (Personen und Familien zusammen)
     private const int EXPORT_PAGE_SIZE = 250;
     // Source und Place: so viele Personen bzw. Familien hoechstens je Antwort ("more..." nennt den Rest)
@@ -269,7 +274,7 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
 
     public function customModuleVersion(): string
     {
-        return '1.34.0';
+        return '1.35.0';
     }
 
     public function customModuleLatestVersionUrl(): string

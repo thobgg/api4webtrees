@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.35.0 – not yet released
+**Level 54 – all possible relationships between two individuals.**
+A parameter and two fields, no new route. `GET Relationship` with `recursion` (0–99) also finds detours, as “Find all
+possible relationships” in the webtrees chart does: the number of families the search may avoid at the same time. The
+tree's setting for the relationship chart limits it; without the parameter the answer is as before (the shortest
+paths, at most 5). With detours up to 20 paths come back, the shortest first, in the order of the chart; `more` tells
+that there are further ones or that the search stopped at its limit (200 searches – each avoided combination of
+families is a search through the whole tree). The answer names the `recursion` used and `maxRecursion`, the highest value the tree
+allows – a client offers the choice only when it is above 0. The description of the route no longer promises a
+`label` per step; there never was one, the step names its `relation`.
+
 ## 1.34.0 – 2026-12-09
 **Level 53 – administrative identifier and further names of a place can be written; a media object names its families and sources.**
 Fields only. `POST Place` accepts `adminId` with `adminIdType` and writes the GEDCOM-L line `1 _AIDN` with `2 TYPE`

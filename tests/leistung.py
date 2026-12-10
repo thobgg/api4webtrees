@@ -100,6 +100,8 @@ def main(groessen):
                 ("Relationship", baum, {"xref1": "I1", "xref2": tief}),   # ohne Verwandtschaft
                 ("Relationship", baum, {"xref1": "I1", "xref2": fern}),   # Ahn und ferner Nachfahre
                 ("Relationship", baum, {"xref1": fern, "xref2": "I2"}),
+                ("Relationship", baum, {"xref1": "I1", "xref2": fern, "recursion": 99}),   # mit Umwegen (Stufe 54)
+                ("Relationship", baum, {"xref1": fern, "xref2": "I2", "recursion": 99}),
                 ("Family", baum, {"xref": "F1"}),
                 ("Anniversaries", baum, {"days": 1}),    # Erinnerung am Handy
                 ("Anniversaries", baum, {"days": 14}),   # Startseite der Apps
