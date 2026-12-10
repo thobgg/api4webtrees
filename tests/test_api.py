@@ -639,6 +639,17 @@ class StufeDreissig(unittest.TestCase):
         finally:
             umgebung.wt("tree-setting", "testbaum", "RELATIONSHIP_RECURSION", "99")
 
+    def test_verwandtschaft_aelter_juenger(self):
+        """birthOrder (Stufe 54): bei Geschwistern aelter/juenger wie an der Linie im Diagramm, sonst null."""
+        s = U.sitzung("admin")
+        hin = s.get("Relationship", "testbaum", xref1="I4", xref2="I5").json["paths"][0]["steps"]
+        self.assertEqual([(None, None), ("younger", hin[1]["relation"])], [(x["birthOrder"], x["relation"]) for x in hin], "I5 (1835) ist juenger als I4 (1830)")
+        self.assertIn(hin[1]["relation"], ("brother", "sister", "sibling"))
+        zurueck = s.get("Relationship", "testbaum", xref1="I5", xref2="I4").json["paths"][0]["steps"]
+        self.assertEqual("older", zurueck[1]["birthOrder"])
+        andere = s.get("Relationship", "testbaum", xref1="I3", xref2="I5").json["paths"][0]["steps"]
+        self.assertTrue(all(x["birthOrder"] is None for x in andere if x["relation"] not in ("brother", "sister", "sibling")), andere)
+
     def test_reihenfolge(self):
         s = U.sitzung("admin")
         vorher = [c["xref"] for c in s.get("Family", "testbaum", xref="F1").json["children"]]

@@ -2,7 +2,7 @@
 
 ## 1.35.0 – not yet released
 **Level 54 – all possible relationships between two individuals.**
-A parameter and two fields, no new route. `GET Relationship` with `recursion` (0–99) also finds detours, as “Find all
+A parameter and three fields, no new route. `GET Relationship` with `recursion` (0–99) also finds detours, as “Find all
 possible relationships” in the webtrees chart does: the number of families the search may avoid at the same time. The
 tree's setting for the relationship chart limits it; without the parameter the answer is as before (the shortest
 paths, at most 5). With detours up to 20 paths come back, the shortest first, in the order of the chart; `more` tells
@@ -10,6 +10,9 @@ that there are further ones or that the search stopped at its limit (200 searche
 families is a search through the whole tree). The answer names the `recursion` used and `maxRecursion`, the highest value the tree
 allows – a client offers the choice only when it is above 0. The description of the route no longer promises a
 `label` per step; there never was one, the step names its `relation`.
+Each step also has `birthOrder`: between siblings `older`, `younger` or `twin`, as the chart writes it at the line
+(“elder brother”, “younger sister”, “twin sister”) – by the same rule: birth, else baptism; twins when the dates are
+less than two days apart and both name a day. `null` for all other steps, without dates or when the dates overlap.
 
 ## 1.34.0 – 2026-12-09
 **Level 53 – administrative identifier and further names of a place can be written; a media object names its families and sources.**

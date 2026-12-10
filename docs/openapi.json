@@ -10802,7 +10802,7 @@
    "get": {
     "operationId": "getRelationship",
     "summary": "How two individuals are related – shortest paths through the families like the webtrees chart “Relationships”, at most 5; each path with its name (what `xref2` is to `xref1`), the common ancestors and the steps, each step with the person and its `relation` to the one before (`father`, `wife`, `brother` …).",
-    "description": "How two individuals are related – shortest paths through the families like the webtrees chart “Relationships”, at most 5; each path with its name (what `xref2` is to `xref1`), the common ancestors and the steps, each step with the person and its `relation` to the one before (`father`, `wife`, `brother` …). From level 54 `recursion` also finds detours, like “Find all possible relationships” in the chart: the number of families the search may avoid at the same time, limited by the tree's setting; then at most 20 paths, the shortest first. The answer names the `recursion` used and `maxRecursion`, the highest value the tree allows (0: only the closest relationships). `more` tells that there are further paths or that the search stopped at its limit of 200 searches.",
+    "description": "How two individuals are related – shortest paths through the families like the webtrees chart “Relationships”, at most 5; each path with its name (what `xref2` is to `xref1`), the common ancestors and the steps, each step with the person and its `relation` to the one before (`father`, `wife`, `brother` …). From level 54 `recursion` also finds detours, like “Find all possible relationships” in the chart: the number of families the search may avoid at the same time, limited by the tree's setting; then at most 20 paths, the shortest first. The answer names the `recursion` used and `maxRecursion`, the highest value the tree allows (0: only the closest relationships). `more` tells that there are further paths or that the search stopped at its limit of 200 searches. Also from level 54 each step has `birthOrder`: between siblings `older`, `younger` or `twin` – what the person of the step is compared to the one before, by the rule of the chart (birth, else baptism; twins: less than two days apart, both dates with a day); `null` for other steps, without dates or when the dates overlap.",
     "x-api-level": 13,
     "x-minimum-role": "visitor",
     "parameters": [
@@ -10888,6 +10888,12 @@
               "items": {
                "type": "object",
                "properties": {
+                "birthOrder": {
+                 "type": [
+                  "null",
+                  "string"
+                 ]
+                },
                 "family": {
                  "type": [
                   "null",
@@ -11263,6 +11269,7 @@
                 }
                },
                "required": [
+                "birthOrder",
                 "family",
                 "person",
                 "relation"

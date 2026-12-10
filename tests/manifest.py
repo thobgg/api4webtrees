@@ -106,7 +106,10 @@ ROUTEN = [
      "families the search may avoid at the same time, limited by the tree's setting; then at most 20 paths, the "
      "shortest first. The answer names the `recursion` used and `maxRecursion`, the highest value the tree allows "
      "(0: only the closest relationships). `more` tells that there are further paths or that the search stopped at its "
-     "limit of 200 searches.",
+     "limit of 200 searches. Also from level 54 each step has `birthOrder`: between siblings `older`, `younger` or "
+     "`twin` – what the person of the step is compared to the one before, by the rule of the chart (birth, else "
+     "baptism; twins: less than two days apart, both dates with a day); `null` for other steps, without dates or "
+     "when the dates overlap.",
      [P("xref1", "From", pflicht=True), P("xref2", "To", pflicht=True), P("ancestors", "`1`: only via common ancestors", "integer"),
       P("recursion", "0–99, default 0: also detours (level 54)", "integer")], None),
     ("get", "Export", True, 17, "visitor",

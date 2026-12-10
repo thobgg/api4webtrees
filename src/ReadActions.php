@@ -51,6 +51,7 @@ use Intervention\Image\ImageManager;
 use RuntimeException;
 use Throwable;
 
+use function abs;
 use function array_filter;
 use function array_flip;
 use function array_keys;
@@ -1270,7 +1271,7 @@ trait ReadActions
 
         $first  = Registry::individualFactory()->make($path[0], $tree);
         $nodes  = [$first];
-        $steps  = [['person' => $this->personSummary($first), 'relation' => null, 'family' => null]];
+        $steps  = [['person' => $this->personSummary($first), 'relation' => null, 'birthOrder' => null, 'family' => null]];
         // Gemeinsame Vorfahren: wo der Weg vom Hinauf (Eltern) ins Hinab (Kinder, Geschwister) wechselt. Nur bei
         // Blutsverwandtschaft - geht der Weg ueber einen Ehepartner, gibt es keine gemeinsamen Vorfahren.
         $peak   = [];
@@ -1311,7 +1312,11 @@ trait ReadActions
 
             $nodes[] = $family;
             $nodes[] = $next;
-            $steps[] = ['person' => $this->personSummary($next), 'relation' => $relation, 'family' => $family->xref()];
+            // Ab Stufe 54: bei Geschwistern, ob die Person aelter oder juenger ist als die davor (oder ihr Zwilling) -
+            // wie an der Linie im Diagramm des Kerns.
+            $previous = Registry::individualFactory()->make($path[$i - 1], $tree);
+            $order    = $set[0] === 'brother' && $previous instanceof Individual ? $this->birthOrder($previous, $next) : null;
+            $steps[]  = ['person' => $this->personSummary($next), 'relation' => $relation, 'birthOrder' => $order, 'family' => $family->xref()];
         }
 
         // Nur hinauf: xref2 ist selbst Vorfahr von xref1.
@@ -1329,6 +1334,36 @@ trait ReadActions
             'commonAncestors' => $inlaw ? [] : $peak,
             'steps'           => $steps,
         ];
+    }
+
+    /**
+     * Ist $to aelter oder juenger als $from, oder ihr Zwilling? Dieselbe Regel wie RelationshipService::
+     * legacyNameAlgorithm() des Kerns, mit der das Diagramm "Beziehungen" die Linie zwischen Geschwistern beschriftet:
+     * verglichen wird getBirthDate() (Geburt, sonst Taufe); Zwilling bei weniger als zwei Tagen Abstand und Tagesangabe
+     * auf beiden Seiten; null ohne Datum oder wenn sich die Zeitraeume ueberschneiden.
+     */
+    private function birthOrder(Individual $from, Individual $to): string|null
+    {
+        $dob1 = $from->getBirthDate();
+        $dob2 = $to->getBirthDate();
+
+        if (!$dob1->isOK() || !$dob2->isOK()) {
+            return null;
+        }
+
+        if (abs($dob1->julianDay() - $dob2->julianDay()) < 2 && $dob1->minimumDate()->day > 0 && $dob2->minimumDate()->day > 0) {
+            return 'twin';
+        }
+
+        if ($dob1->maximumJulianDay() < $dob2->minimumJulianDay()) {
+            return 'younger';
+        }
+
+        if ($dob1->minimumJulianDay() > $dob2->maximumJulianDay()) {
+            return 'older';
+        }
+
+        return null;
     }
 
     /** HUSB, WIFE oder CHIL - wie die Person in der Familie steht ('' wenn gar nicht). */
