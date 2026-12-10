@@ -131,6 +131,8 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
     private const int ANNIV_LIMIT         = 100;
     // Kalender (Tag, Monat, Jahr): hoechstens so viele Eintraege je Antwort, total nennt alle
     private const int CALENDAR_LIMIT      = 1000;
+    // Monatsansicht: hoechstens so viele Eintraege je Tag - sonst fehlten bei einer Grenze je Antwort die spaeten Tage ganz
+    private const int CALENDAR_DAY_LIMIT  = 40;
     private const int MAX_PEDIGREE_GEN    = 12;
     private const int MAX_DESCENDANTS_GEN = 10;
     // Relationship: so viele gleich kurze Wege hoechstens (Ahnenschwund kann viele ergeben)

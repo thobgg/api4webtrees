@@ -396,7 +396,7 @@ Answer fields: `data`, `days`, `more`, `total` – full schema in openapi.json.
 
 ### `GET Calendar/{tree}`
 
-The events of a day, a month or a year, like the calendar of webtrees and computed by the same functions. `view=day`: the anniversaries that fall on this day; `month`: the same for every day of the month; `year`: the events that took place in this year. Gregorian calendar – an event written in another calendar is found on the day it falls. At most 1000 entries, ordered by day and date of the event; `total` and `more` tell whether there were more. The entries have the form of `Anniversaries`, with `day` instead of `inDays`.
+The events of a day, a month or a year, like the calendar of webtrees and computed by the same functions. `view=day`: the anniversaries that fall on this day; `month`: the same for every day of the month; `year`: the events that took place in this year. Gregorian calendar – an event written in another calendar is found on the day it falls. Ordered by day and date of the event. Day and year view: at most 1000 entries. Month view: at most 40 per day, so the month stays complete to its last day – where a day has more, living people come first, then round anniversaries (25, 50 …), then the oldest events; `perDay` names the full number of each day, and `view=day` returns the whole day. `total` and `more` tell whether there were more. The entries have the form of `Anniversaries`, with `day` instead of `inDays`.
 
 | parameter | | |
 |---|---|---|
@@ -408,7 +408,7 @@ The events of a day, a month or a year, like the calendar of webtrees and comput
 | `of` | optional | `living`: only living individuals (families: both spouses); `recent`: only the last 100 years |
 | `sex` | optional | `M` or `F`: only individuals of this sex |
 
-Answer fields: `data`, `day`, `month`, `more`, `total`, `view`, `year` – full schema in openapi.json.
+Answer fields: `data`, `day`, `month`, `more`, `perDay`, `total`, `view`, `year` – full schema in openapi.json.
 
 | field | since | meaning |
 |---|---:|---|
@@ -416,6 +416,7 @@ Answer fields: `data`, `day`, `month`, `more`, `total`, `view`, `year` – full 
 | `data[].years` |  | The anniversary in years; 0 in the year view and for a date without a year. |
 | `data[].person` |  | The individual of the event as a short summary, `null` for a family event – then `couple` holds both spouses. |
 | `month` |  | `null` in the year view; `day` is `null` except in the day view. |
+| `perDay` |  | Month view: `{day, total}` for each day that has entries (day 0 last), `total` being all entries of the day, also those left out. Empty in the day and year view. |
 
 ### `GET Statistics/{tree}`
 

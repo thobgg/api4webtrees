@@ -14,8 +14,10 @@ and places; the most common surnames come from `Individuals?surnames=1` (level 5
 A route. `GET Calendar` answers like the calendar of webtrees and with its functions: `view=day` the anniversaries that
 fall on a day, `view=month` the same for every day of a month (events without a valid day under `day: 0`), `view=year`
 the events that took place in a year. `events` chooses the kinds of event, `of=living` or `of=recent` and `sex` narrow
-it down as the filters of webtrees do. The entries have the form of `Anniversaries`, with `day` instead of `inDays`; at
-most 1000 come back, `total` and `more` tell whether there were more. `Anniversaries` itself is unchanged.
+it down as the filters of webtrees do. The entries have the form of `Anniversaries`, with `day` instead of `inDays`.
+Day and year view return at most 1000 entries. The month view limits each day to 40 instead, so that a month in a
+large tree stays complete to its last day; `perDay` names the full number of every day and `view=day` returns the
+whole day. `total` and `more` tell whether there were more. `Anniversaries` itself is unchanged.
 
 ## 1.38.0 – not yet released
 **Level 57 – shared notes.**

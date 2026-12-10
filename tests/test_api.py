@@ -711,6 +711,36 @@ class StufeDreissig(unittest.TestCase):
             umgebung.sql("UPDATE wt_module SET status = 'enabled' WHERE module_name = 'statistics_chart'")
         self.assertEqual(st, U.sitzung("admin").get("Statistics", "testbaum").json)
 
+    def test_kalender_tagesgrenze(self):
+        """Calendar, Monat: hoechstens 40 Eintraege je Tag, damit spaete Tage nicht fehlen; Lebende zuerst."""
+        s = U.sitzung("admin")
+        baum = umgebung.sql("SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum'")[0][0]
+        # 45 Verstorbene mit Geburt am 7. Juli und 3 mit Geburt am 30. Juli direkt in die Datenbank (ohne Aenderungsverlauf)
+        neue = [(f"K{n}", 7, 1700 + n) for n in range(45)] + [(f"K{n}", 30, 1700 + n) for n in range(45, 48)]
+        for xref, tag_im_monat, jahr in neue:
+            ged = f"0 @{xref}@ INDI\n1 NAME Kalender /Grenze{xref}/\n1 SEX M\n1 BIRT\n2 DATE {tag_im_monat} JUL {jahr}\n1 DEAT Y"
+            umgebung.sql("INSERT INTO wt_individuals (i_id, i_file, i_rin, i_sex, i_gedcom) VALUES (?, ?, ?, 'M', ?)", xref, baum, xref, ged)
+            jd = datetime.date(jahr, 7, tag_im_monat).toordinal() + 1721425
+            umgebung.sql("INSERT INTO wt_dates (d_day, d_month, d_mon, d_year, d_julianday1, d_julianday2, d_fact, d_gid, d_file, d_type) "
+                         "VALUES (?, 'JUL', 7, ?, ?, ?, 'BIRT', ?, ?, '@#DGREGORIAN@')", tag_im_monat, jahr, jd, jd, xref, baum)
+        try:
+            juli = s.get("Calendar", "testbaum", view="month", year=2026, month=7, events="BIRT").json
+            je_tag = {t["day"]: t["total"] for t in juli["perDay"]}
+            self.assertEqual((45, 3), (je_tag[7], je_tag[30]), je_tag)
+            am7 = [e for e in juli["data"] if e["day"] == 7]
+            self.assertEqual(40, len(am7), "der 7. ist gekappt")
+            self.assertEqual(3, len([e for e in juli["data"] if e["day"] == 30]), "der 30. fehlt trotzdem nicht")
+            self.assertEqual((True, sum(je_tag.values())), (juli["more"], juli["total"]))
+            # Unter den Verstorbenen bleiben zuerst die runden Jahrestage (2026 - 1701 = 325 ...), dann die aeltesten
+            self.assertTrue({1701, 1726} <= {e["date"]["year"] for e in am7}, sorted(e["date"]["year"] for e in am7))
+            self.assertEqual(sorted(e["date"]["year"] for e in am7), [e["date"]["year"] for e in am7], "innerhalb des Tags nach Datum")
+            # der ganze Tag ueber view=day
+            ganz = s.get("Calendar", "testbaum", view="day", year=2026, month=7, day=7, events="BIRT").json
+            self.assertEqual((45, False), (len(ganz["data"]), ganz["more"]))
+        finally:
+            umgebung.sql("DELETE FROM wt_individuals WHERE i_file = ? AND i_id LIKE 'K%'", baum)
+            umgebung.sql("DELETE FROM wt_dates WHERE d_file = ? AND d_gid LIKE 'K%'", baum)
+
     def test_kalender(self):
         """Calendar (Stufe 58): Jahrestage eines Tags und eines Monats, Ereignisse eines Jahres, Filter."""
         s = U.sitzung("admin")
@@ -725,6 +755,11 @@ class StufeDreissig(unittest.TestCase):
         self.assertTrue({(1, "I1", "BIRT", 226), (3, "I1", "CHR", 226)} <= set(kurz(monat)), kurz(monat))
         tage = [e["day"] or 99 for e in monat["data"]]
         self.assertEqual(sorted(tage), tage, "nach Tag, ohne Tag zuletzt")
+        # perDay: je Tag die volle Zahl; im kleinen Testbaum ist kein Tag gekappt
+        je_tag = {t["day"]: t["total"] for t in monat["perDay"]}
+        self.assertEqual({t: tage.count(t or 99) for t in je_tag}, je_tag)
+        self.assertEqual((monat["total"], False), (sum(je_tag.values()), monat["more"]))
+        self.assertEqual([], tag["perDay"])
         erster = next(e for e in monat["data"] if (e["xref"], e["tag"]) == ("I1", "BIRT"))
         self.assertEqual(("I1", [], 1800), (erster["person"]["xref"], erster["couple"], erster["date"]["year"]))
         # Auswahl der Ereignisse

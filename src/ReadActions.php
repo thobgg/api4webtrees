@@ -1048,8 +1048,9 @@ trait ReadActions
      * of nur Lebende (living) oder nur die letzten 100 Jahre (recent), sex nur ein Geschlecht (gilt fuer Personen).
      * Gregorianischer Kalender; ein Ereignis, das in einem anderen Kalender notiert ist, steht an seinem Tag.
      *
-     * Die Eintraege haben die Form von Anniversaries, mit day statt inDays. Hoechstens CALENDAR_LIMIT, in der
-     * Reihenfolge Tag, Datum des Ereignisses; total und more sagen, ob es mehr gab.
+     * Die Eintraege haben die Form von Anniversaries, mit day statt inDays, in der Reihenfolge Tag, Datum des
+     * Ereignisses. Tag und Jahr: hoechstens CALENDAR_LIMIT. Monat: hoechstens CALENDAR_DAY_LIMIT je Tag, perDay nennt
+     * je Tag die volle Zahl. total und more sagen, ob es mehr gab.
      */
     public function getCalendarAction(ServerRequestInterface $request): ResponseInterface
     {
@@ -1112,9 +1113,49 @@ trait ReadActions
         $candidates = array_values($candidates);
         usort($candidates, static fn (array $a, array $b): int => array_slice($a, 0, 3) <=> array_slice($b, 0, 3));
 
+        $per_day = [];
+
+        if ($view === 'month') {
+            // Je Tag begrenzen, nicht je Antwort: der Monat bleibt bis zum letzten Tag vollstaendig. Wo ein Tag mehr hat,
+            // bleiben wie in Anniversaries zuerst die Lebenden, dann die runden Jahrestage (25, 50 ...), dann die aeltesten
+            // Ereignisse; perDay nennt je Tag die volle Zahl, den ganzen Tag liefert view=day.
+            $by_day = [];
+
+            foreach ($candidates as $candidate) {
+                $by_day[$candidate[0]][] = $candidate;
+            }
+
+            $chosen = [];
+
+            foreach ($by_day as $entries) {
+                $per_day[] = ['day' => $entries[0][3], 'total' => count($entries)];
+
+                if (count($entries) > self::CALENDAR_DAY_LIMIT) {
+                    $ranked = [];
+
+                    foreach ($entries as $entry) {
+                        $record = $entry[4]->record();
+                        $living = $record instanceof Individual
+                            ? !$record->isDead()
+                            : $record instanceof Family && $record->spouses()->every(static fn (Individual $spouse): bool => !$spouse->isDead());
+                        $round    = $entry[4]->anniv > 0 && $entry[4]->anniv % self::ROUND_ANNIVERSARY_YEARS === 0;
+                        $ranked[] = [$living ? 0 : 1, $round ? 0 : 1, $entry[1], $entry[2], $entry];
+                    }
+
+                    usort($ranked, static fn (array $a, array $b): int => array_slice($a, 0, 4) <=> array_slice($b, 0, 4));
+                    $entries = array_map(static fn (array $r): array => $r[4], array_slice($ranked, 0, self::CALENDAR_DAY_LIMIT));
+                    usort($entries, static fn (array $a, array $b): int => array_slice($a, 0, 3) <=> array_slice($b, 0, 3));
+                }
+
+                $chosen = [...$chosen, ...$entries];
+            }
+        } else {
+            $chosen = array_slice($candidates, 0, self::CALENDAR_LIMIT);
+        }
+
         $data = [];
 
-        foreach (array_slice($candidates, 0, self::CALENDAR_LIMIT) as [, , , $on_day, $fact]) {
+        foreach ($chosen as [, , , $on_day, $fact]) {
             $record = $fact->record();
             $couple = [];
 
@@ -1142,9 +1183,10 @@ trait ReadActions
             'year'  => $year,
             'month' => $view === 'year' ? null : $month,
             'day'   => $view === 'day' ? $day : null,
-            'data'  => $data,
-            'total' => count($candidates),
-            'more'  => count($candidates) > count($data),
+            'data'   => $data,
+            'perDay' => $per_day,
+            'total'  => count($candidates),
+            'more'   => count($candidates) > count($data),
         ]);
     }
 

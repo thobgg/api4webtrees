@@ -116,8 +116,11 @@ ROUTEN = [
      "The events of a day, a month or a year, like the calendar of webtrees and computed by the same functions. "
      "`view=day`: the anniversaries that fall on this day; `month`: the same for every day of the month; `year`: the "
      "events that took place in this year. Gregorian calendar – an event written in another calendar is found on the "
-     "day it falls. At most 1000 entries, ordered by day and date of the event; `total` and `more` tell whether "
-     "there were more. The entries have the form of `Anniversaries`, with `day` instead of `inDays`.",
+     "day it falls. Ordered by day and date of the event. Day and year view: at most 1000 entries. Month view: at "
+     "most 40 per day, so the month stays complete to its last day – where a day has more, living people come "
+     "first, then round anniversaries (25, 50 …), then the oldest events; `perDay` names the full number of each "
+     "day, and `view=day` returns the whole day. `total` and `more` tell whether there were more. The entries have "
+     "the form of `Anniversaries`, with `day` instead of `inDays`.",
      [P("view", "`day` (default), `month` or `year`"), P("year", "1–9999, default: this year", "integer"),
       P("month", "1–12, default: this month", "integer"), P("day", "Day of the month, default: today", "integer"),
       P("events", "Only these events, e.g. `BIRT MARR DEAT`; default: all except those webtrees leaves out (residence, census, notes …)"),
@@ -450,6 +453,8 @@ FELDER = {
         ("data[].person", None, "The individual of the event as a short summary, `null` for a family event – then "
          "`couple` holds both spouses."),
         ("month", None, "`null` in the year view; `day` is `null` except in the day view."),
+        ("perDay", None, "Month view: `{day, total}` for each day that has entries (day 0 last), `total` being all "
+         "entries of the day, also those left out. Empty in the day and year view."),
     ],
     ("get", "Statistics"): [
         ("individuals.living", None, "Individuals without a death event, as webtrees counts them; `deceased` the others."),
