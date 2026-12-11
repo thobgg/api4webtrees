@@ -302,6 +302,11 @@ trait ReadActions
 
         $has_more = $rows->count() > self::PAGE_SIZE;
 
+        // Ab Stufe 61: parents=1 nennt je Person Vater und Mutter (fatherXref, motherXref) aus ihrer ersten Elternfamilie,
+        // wie Pedigree sie waehlt - damit ein Client die Traeger eines Namens selbst zu Zweigen ordnen kann.
+        $with_parents = Validator::queryParams($request)->string('parents', '') === '1';
+        $parent_xref  = static fn (Individual|null $parent): string|null => $parent instanceof Individual && $parent->canShowName() ? $parent->xref() : null;
+
         // Personen mit mehreren Namen tauchen mehrfach auf - je Seite nur einmal ausgeben.
         $seen = [];
         $data = [];
@@ -309,7 +314,15 @@ trait ReadActions
         foreach ($rows->slice(0, self::PAGE_SIZE) as $individual) {
             if (!isset($seen[$individual->xref()]) && $individual->canShowName()) {
                 $seen[$individual->xref()] = true;
-                $data[]                    = $this->personSummary($individual);
+                $summary                   = $this->personSummary($individual);
+
+                if ($with_parents) {
+                    $family                = $individual->childFamilies()->first();
+                    $summary['fatherXref'] = $family instanceof Family ? $parent_xref($family->husband()) : null;
+                    $summary['motherXref'] = $family instanceof Family ? $parent_xref($family->wife()) : null;
+                }
+
+                $data[] = $summary;
             }
         }
 

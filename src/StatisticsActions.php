@@ -30,15 +30,17 @@ use function round;
  * denen der Kern sie nachlaedt (Reiter "Personen", "Familien", "Sonstiges"): GET Statistics?part=individuals|families|other.
  *
  * Wo die Zaehlklasse des Kerns (StatisticsData) die Zahlen als Daten liefert, kommen sie von dort. Wo sie nur fertiges
- * HTML liefert (erstes/letztes Ereignis, juengste/aelteste Braut, juengster/aeltester Vater ...), steht hier dieselbe
+ * HTML liefert (erstes/letztes Ereignis, juengste/aelteste Braut ...), steht hier dieselbe
  * Abfrage noch einmal, weil die Antwort die Kennung des Datensatzes braucht - die Tests vergleichen sie mit dem Kern.
  *
  * Datenschutz wie auf der Seite des Kerns: gezaehlt wird der ganze Baum; ein Datensatz, den der Benutzer nicht sehen
  * darf, wird nicht genannt (null), eine Person nur in der Kurzform, die ihre Daten selbst verbirgt. Die aeltesten
  * Lebenden gibt es wie im Kern erst ab Mitglied.
  *
- * Nicht enthalten (der Kern liefert sie nur als HTML aus langen Abfragen): Dauer der Ehen, Altersunterschied der
- * Ehepartner, Familien mit den meisten Enkeln.
+ * Nicht enthalten: Dauer der Ehen, Altersunterschied der Ehepartner, Familien mit den meisten Enkeln (der Kern liefert
+ * sie nur als HTML aus langen Abfragen) sowie Alter der Eltern bei der Geburt und groesster Altersabstand zwischen
+ * Geschwistern - deren Abfragen brauchen bei 10.000 Personen ueber 100 Sekunden (gemessen 11.12.2026, SQLite; auch der
+ * Reiter "Familien" des Kerns bricht dort ab).
  */
 trait StatisticsActions
 {
@@ -180,19 +182,6 @@ trait StatisticsActions
             }
         }
 
-        $gaps = [];
-
-        foreach ($data->maximumAgeBetweenSiblings(self::STATISTICS_LIMIT) as $row) {
-            if ($row->family->canShow()) {
-                $gaps[] = [
-                    'family' => $this->statisticsFamily($row->family),
-                    'older'  => $this->personSummary($row->child1),
-                    'younger' => $this->personSummary($row->child2),
-                    'age'    => $this->plain((string) $row->age),
-                ];
-            }
-        }
-
         return [
             'events' => [
                 'firstMarriage'     => $this->statisticsFirstEvent($tree, ['MARR'], true),
@@ -208,17 +197,10 @@ trait StatisticsActions
                 'oldestFemale'   => $this->statisticsMarriageAge($tree, 'F', 'DESC'),
                 'byCentury'      => $this->statisticsMarriageAgeByCentury($tree),
             ],
-            'parentAge' => [
-                'youngestFather' => $this->statisticsParentAge($tree, 'M', 'ASC'),
-                'youngestMother' => $this->statisticsParentAge($tree, 'F', 'ASC'),
-                'oldestFather'   => $this->statisticsParentAge($tree, 'M', 'DESC'),
-                'oldestMother'   => $this->statisticsParentAge($tree, 'F', 'DESC'),
-            ],
             'children' => [
                 'byCentury'       => $children_by_century,
                 'distribution'    => array_values($distribution),
                 'largestFamilies' => $largest,
-                'siblingGaps'     => $gaps,
             ],
         ];
     }
@@ -420,56 +402,6 @@ trait StatisticsActions
         }
 
         return $list;
-    }
-
-    /**
-     * Juengster/aeltester Vater, juengste/aelteste Mutter bei der Geburt eines Kindes - die Abfrage von
-     * StatisticsData::parentsQuery().
-     *
-     * @return array<string,mixed>|null
-     */
-    private function statisticsParentAge(Tree $tree, string $sex, string $direction): array|null
-    {
-        $row = DB::table('link AS parentfamily')
-            ->join('link AS childfamily', static function (JoinClause $join): void {
-                $join
-                    ->on('childfamily.l_file', '=', 'parentfamily.l_file')
-                    ->on('childfamily.l_from', '=', 'parentfamily.l_from')
-                    ->where('childfamily.l_type', '=', 'CHIL');
-            })
-            ->join('dates AS birth', static function (JoinClause $join): void {
-                $join
-                    ->on('birth.d_file', '=', 'parentfamily.l_file')
-                    ->on('birth.d_gid', '=', 'parentfamily.l_to')
-                    ->where('birth.d_fact', '=', 'BIRT')
-                    ->where('birth.d_julianday1', '<>', 0);
-            })
-            ->join('dates AS childbirth', static function (JoinClause $join): void {
-                $join
-                    ->on('childbirth.d_file', '=', 'parentfamily.l_file')
-                    ->on('childbirth.d_gid', '=', 'childfamily.l_to')
-                    ->where('childbirth.d_fact', '=', 'BIRT');
-            })
-            ->where('childfamily.l_file', '=', $tree->id())
-            ->where('parentfamily.l_type', '=', $sex === 'F' ? 'WIFE' : 'HUSB')
-            ->where('childbirth.d_julianday2', '>', new Expression(DB::prefix('birth.d_julianday1')))
-            ->select(['parentfamily.l_to AS id', new Expression(DB::prefix('childbirth.d_julianday2') . ' - ' . DB::prefix('birth.d_julianday1') . ' AS age')])
-            ->take(1)
-            ->orderBy('age', $direction)
-            ->first();
-
-        if ($row === null) {
-            return null;
-        }
-
-        $person = Registry::individualFactory()->make((string) $row->id, $tree);
-
-        return [
-            'days'   => (int) $row->age,
-            'years'  => (int) ((int) $row->age / 365.25),
-            'age'    => $this->plain((new StatisticsFormat())->age((int) $row->age)),
-            'person' => $person instanceof Individual && $person->canShow() ? $this->personSummary($person) : null,
-        ];
     }
 
     /**

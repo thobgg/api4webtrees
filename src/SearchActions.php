@@ -386,7 +386,17 @@ trait SearchActions
         }
 
         if ($record instanceof Family) {
-            return $this->statisticsFamily($record) + [
+            // die Partner nur mit Kennung und Name - die volle Kurzform je Treffer waere bei vielen Treffern Ballast
+            $spouse = fn (Individual|null $person): array|null => $person instanceof Individual && $person->canShowName()
+                ? ['xref' => $person->xref(), 'name' => $this->recordName($person)]
+                : null;
+
+            return [
+                'xref'          => $record->xref(),
+                'name'          => $this->recordName($record),
+                'url'           => $record->url(),
+                'husband'       => $spouse($record->husband()),
+                'wife'          => $spouse($record->wife()),
                 'marriage'      => $this->eventJson($record->getMarriageDate(), $record->getMarriagePlace()),
                 'childrenCount' => $record->children()->count(),
             ];

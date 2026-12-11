@@ -51,7 +51,8 @@ ROUTEN = [
      "comes from (`BIRT`, else `CHR`, `BAPM`; `DEAT`, else `BURI`, `CREM`), so a client can write “baptised” instead "
      "of “born”.",
      [P("q", "Search words"), P("page", "Page, from 1", "integer"), P("scope", "`all`: search all visible data"),
-      P("surnames", "`1`: surnames with counts instead of individuals"), P("surname", "Only individuals with this surname")], None),
+      P("surnames", "`1`: surnames with counts instead of individuals"), P("surname", "Only individuals with this surname"),
+      P("parents", "`1` (level 61): each individual with `fatherXref` and `motherXref`")], None),
     ("get", "Families", True, 56, "visitor",
      "List of families like the webtrees list “Families”, 50 per page: both spouses as individual summaries, the "
      "marriage and the number of children. Without `surname` all families, sorted by the husband's name, then the "
@@ -142,15 +143,18 @@ ROUTEN = [
      "otherwise). The most common surnames come from `Individuals?surnames=1`. From level 61 `part` returns the rest "
      "of the page instead, in the three parts in which webtrees loads it: `individuals` (first and last birth and "
      "death, lifespans, the oldest individuals, common given names), `families` (first and last marriage and divorce, "
-     "age at marriage, age of the parents, children) and `other` (events, media by type, records with sources, the "
+     "age at marriage, children) and `other` (events, media by type, records with sources, the "
      "most common places). Privacy as on the page of webtrees: the whole tree is counted, a record the viewer may "
      "not see is not named (`null`). Not part of it, because webtrees offers them only as finished HTML: length of "
-     "the marriages, age difference between spouses, families with the most grandchildren.",
+     "the marriages, age difference between spouses, families with the most grandchildren. Also not part of it: "
+     "age of the parents at the birth of a child and the greatest age difference between siblings – webtrees' queries "
+     "for them take minutes on a tree of 10,000 individuals.",
      [P("part", "`individuals`, `families` or `other` (level 61): this part of the page instead of the totals")], None),
     ("get", "Search", True, 61, "visitor",
      "The three searches of webtrees, done by its own search service in the tree of the route. `mode=general` "
      "(default): the words of `q` (words in double quotes stay together) in individuals and families or in the kinds "
-     "named in `in`; every kind answers with a list in the form of its list route and `more` tells per kind whether "
+     "named in `in`; every kind answers with a list in the form of its list route (a family names its spouses only "
+     "with `xref` and `name`) and `more` tells per kind whether "
      "there were more than 1000. A record is found only through text the viewer may see. `mode=phonetic`: "
      "individuals whose given name, surname or place sounds like `firstname`, `lastname`, `place` (Russell or "
      "Daitch-Mokotoff). `mode=advanced`: individuals by the fields of the webtrees page “Advanced search” – "
@@ -179,7 +183,7 @@ ROUTEN = [
     ("get", "Stories", True, 61, "visitor",
      "The texts of the webtrees module “Stories”. Without `xref` the list of the tree, as the module's own list: "
      "`id`, `title`, `languages` and `person` (individual summary). With `xref` the stories of this individual, each "
-     "also with `body` – HTML as written by the manager, as shown in the tab “Stories”. Only stories of individuals "
+     "with `body` instead of `person` – HTML as written by the manager, as shown in the tab “Stories”. Only stories of individuals "
      "the viewer may see and, when a story is limited to languages, only in the language of the request. The tab and "
      "the list are released separately in webtrees (module access for tabs and menus; by default for nobody): "
      "`stories-disabled` where the module is not available to the user.",
@@ -191,6 +195,13 @@ ROUTEN = [
      "field expects), `default` and for a select the `options` with `value` and `label`. webtrees itself generates "
      "the report: open `runUrl` with `vars[<name>]=…` for every input, `format` (one of `formats`) and `destination` "
      "(one of `destinations`) in the user's session.", [], None),
+    ("get", "Home", True, 61, "visitor",
+     "What the manager wrote on the home page of the tree: `news` – the articles of the block “News”, newest first, "
+     "with `id`, `subject`, `body` and `updated` (ISO 8601) – and `htmlBlocks` – the HTML blocks in the order of the "
+     "page with `id`, `location` (`main` or `side`), `title` and `html`. Only blocks that are on the home page of this "
+     "tree and that webtrees shows the user; an HTML block limited to languages only in the language of the request; "
+     "embedded statistics (`#totalIndividuals#` …) are filled in by webtrees. `news` is `null` when the block is not "
+     "on the page. `subject`, `body` and `html` are HTML as written by the manager.", [], None),
     ("get", "Bookmarks", True, 11, "member", "The signed-in user's bookmarks in this tree. From level 30 they are webtrees' own favourites "
      "(table `favorite`, block “My favourites” on “My page”): `data` the user's, `treeFavorites` the tree's (set by managers), "
      "each person with `note`. Bookmarks from the old user setting (levels 11–29) are taken over once.", [], None),
@@ -470,6 +481,12 @@ FELDER = {
         ("access", 36, "Who may see the family."),
         F_PEDIGREE,
     ] + PERSON,
+    ("get", "Individuals"): [
+        ("data[].fatherXref", 61, "With `parents=1`: the father from the individual's first family as a child (the one "
+         "`Pedigree` follows), `null` without one or when the viewer may not see his name; `motherXref` likewise. With "
+         "`surname` a client can so arrange the bearers of a name into branches itself, like the webtrees list "
+         "“Branches”."),
+    ] + PERSON,
     ("get", "Stories"): [
         ("stories[].body", 61, "Only with `xref`: the text as HTML."),
         ("stories[].languages", 61, "The languages the story is limited to (`de`, `en-GB` …); empty: every language."),
@@ -559,12 +576,9 @@ FELDER = {
         ("marriageAge", 61, "`part=families`: `youngestMale`, `youngestFemale`, `oldestMale`, `oldestFemale` – age at "
          "marriage with `days`, `years`, `age`, `person` and `family` (both `null` when the viewer may not see the "
          "family); `byCentury` the average age per century of the marriage like `lifespan.byCentury`."),
-        ("parentAge", 61, "`part=families`: `youngestFather`, `youngestMother`, `oldestFather`, `oldestMother` – age at "
-         "the birth of a child with `days`, `years`, `age` and `person` (`null` when the viewer may not see them)."),
         ("children.distribution", 61, "`part=families`: how many `families` have how many `children`. `byCentury`: "
          "average number of children per century of the marriage. `largestFamilies`: up to ten families with "
-         "`family` (identifier, name, both spouses) and `children`. `siblingGaps`: the greatest age differences "
-         "between siblings with `family`, `older`, `younger` and `age`. Families the viewer may not see are left out."),
+         "`family` (identifier, name, both spouses) and `children`. Families the viewer may not see are left out."),
         ("mediaByType", 61, "`part=other`: media files per type with `label` and `count`."),
         ("withSources", 61, "`part=other`: how many `individuals` and `families` cite a source."),
         ("places", 61, "`part=other`: the ten most common places of `births`, `deaths` and `marriages` and the ten most "
@@ -754,7 +768,13 @@ def sammeln(u):
             umgebung.sql("INSERT INTO wt_block_setting (block_id, setting_name, setting_value) VALUES (?, ?, ?)", nr, name, wert)
     umgebung.sql("INSERT INTO wt_module (module_name, status) VALUES ('austrian-history', 'enabled') "
                  "ON CONFLICT (module_name) DO UPDATE SET status = 'enabled'")
-    for aktion, params in (("Submitters", {}), ("Submitter", {"xref": "X1"}), ("Stories", {}), ("Stories", {"xref": "I1"})):
+    admin._senden(urllib.request.Request(admin.url("/tree/testbaum")))   # der Kern legt die Bloecke der Startseite an
+    umgebung.sql("INSERT INTO wt_news (gedcom_id, subject, body) VALUES (?, 'Neuigkeit', '<p>Text der Neuigkeit</p>')", baum_nr)
+    umgebung.sql("INSERT INTO wt_block (gedcom_id, location, block_order, module_name) VALUES (?, 'main', 90, 'html')", baum_nr)
+    nr = umgebung.sql("SELECT MAX(block_id) FROM wt_block")[0][0]
+    for name, wert in (("title", "Willkommen"), ("html", "<p>Der Baum hat #totalIndividuals# Personen.</p>"), ("languages", "")):
+        umgebung.sql("INSERT INTO wt_block_setting (block_id, setting_name, setting_value) VALUES (?, ?, ?)", nr, name, wert)
+    for aktion, params in (("Submitters", {}), ("Submitter", {"xref": "X1"}), ("Stories", {}), ("Stories", {"xref": "I1"}), ("Home", {})):
         merken("get", aktion, admin.get(aktion, "testbaum", **params))
     # Die Statistik nennt einzelne Personen (juengster Vater ...): einmal vor dem Foto unten abfragen, sonst gilt deren
     # thumb im Schema als immer gesetzt.

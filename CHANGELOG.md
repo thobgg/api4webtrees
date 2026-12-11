@@ -10,11 +10,13 @@ at the event as a link (`2 NOTE @N1@`), else `null`. So far only a note at the r
 A parameter. `GET Statistics?part=individuals|families|other` returns what the totals of level 59 left out, in the
 three parts in which webtrees loads its page: first and last birth and death, lifespans (average and per century), the
 oldest individuals, the oldest living ones (members only, as in webtrees) and the most common given names; first and
-last marriage and divorce, youngest and oldest age at marriage and its average per century, youngest and oldest
-parents, children per family (distribution, per century, largest families, greatest age difference between siblings);
+last marriage and divorce, youngest and oldest age at marriage and its average per century, children per family
+(distribution, per century, largest families);
 events in total, media by type, records with sources and the most common places and countries. Counted as on the page
 of webtrees – the whole tree; a record the viewer may not see is not named. Not part of it: length of the marriages,
-age difference between spouses and families with the most grandchildren, which webtrees offers only as finished HTML.
+age difference between spouses and families with the most grandchildren, which webtrees offers only as finished HTML. Also
+not part of it: age of the parents and age difference between siblings – webtrees' queries for them take minutes on
+a tree of 10,000 individuals.
 
 **Level 61 – the searches of webtrees.**
 A route. `GET Search` offers the three searches of webtrees, done by its own search service: `mode=general` finds the
@@ -31,6 +33,14 @@ one with address, notes and the individuals and families that refer to it. `GET 
 webtrees module “Stories” – the list of the tree or, with `xref`, the stories of an individual with their text – where
 the module is available to the user (`stories-disabled` otherwise). `GET Individual` has `historicEvents`: the events
 that webtrees' “Historic events” modules mix into the life of the individual, when the site has enabled one.
+
+**Level 61 – parents in the list of individuals.**
+A parameter. `Individuals?parents=1` adds `fatherXref` and `motherXref` to each individual. Together with `surname` a
+client can arrange the bearers of a name into branches itself, like the webtrees list “Branches”.
+
+**Level 61 – news and HTML blocks of the home page.**
+A route. `GET Home` returns what the manager wrote on the home page of the tree: the articles of the block “News” and
+the HTML blocks, as webtrees shows them to the user.
 
 **Level 61 – the reports and what they ask for.**
 A route. `GET Reports` lists the reports webtrees offers the user in the tree, each with title, description and its

@@ -83,6 +83,7 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
     use SearchActions;
     use SubmitterActions;
     use ReportActions;
+    use HomeActions;
 
 
     // webtrees benennt ein eigenes Modul nach seinem Ordner ("_api4webtrees_") - was setName() im Modul sagt,

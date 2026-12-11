@@ -44,6 +44,7 @@ JSON API for webtrees 2.2, used by wtAnd, wtWin/wtTux and nas4webtrees. Machine-
 | `GET Submitter/{tree}` | 61 | visitor | One submitter: name, address, phone, e-mail, web address, notes and the individuals and families that refer to it – only those the viewer may see, at most 1000 each (`moreIndividuals`, `moreFamilies`). |
 | `GET Stories/{tree}` | 61 | visitor | The texts of the webtrees module “Stories”. |
 | `GET Reports/{tree}` | 61 | visitor | The reports webtrees offers this user in this tree, sorted by title, each with what it asks for – read from the report's XML template as the webtrees page “Report setup” does, for a form of one's own. |
+| `GET Home/{tree}` | 61 | visitor | What the manager wrote on the home page of the tree: `news` – the articles of the block “News”, newest first, with `id`, `subject`, `body` and `updated` (ISO 8601) – and `htmlBlocks` – the HTML blocks in the order of the page with `id`, `location` (`main` or `side`), `title` and `html`. |
 | `GET Bookmarks/{tree}` | 11 | member | The signed-in user's bookmarks in this tree. |
 | `POST Bookmarks/{tree}` | 11 | member | Add or remove a bookmark; answers with both lists. |
 | `GET Pending/{tree}` | 5 | moderator | Records with pending changes. |
@@ -115,8 +116,22 @@ List of individuals, sorted by name, 50 per page. `q` filters by name – every 
 | `scope` | optional | `all`: search all visible data |
 | `surnames` | optional | `1`: surnames with counts instead of individuals |
 | `surname` | optional | Only individuals with this surname |
+| `parents` | optional | `1` (level 61): each individual with `fatherXref` and `motherXref` |
 
 Answer fields: `data`, `nextPage`, `page`, `query`, `surnames`, `total` – full schema in openapi.json.
+
+| field | since | meaning |
+|---|---:|---|
+| `data[].fatherXref` | 61 | With `parents=1`: the father from the individual's first family as a child (the one `Pedigree` follows), `null` without one or when the viewer may not see his name; `motherXref` likewise. With `surname` a client can so arrange the bearers of a name into branches itself, like the webtrees list “Branches”. |
+| `…call` | 14 | Call name; with `chr` (christening, else baptism), `buri` (burial, else cremation) and `occupation` (the first one) for charts and lists, without fetching each individual. Empty for individuals the user may not see. |
+| `…restricted` | 36 | With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of the individual that visitors would not see – for books to hand on. |
+| `…sortName` | 37 | Unknown names are `…` as in webtrees, not `@N.N.`/`@P.N.`. |
+| `…lifespanGedcom` | 44 | `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary. |
+| `…birth.tag` | 51 | The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary. |
+| `…death.tag` | 51 | The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary. |
+| `…birth.place` | 61 | `name`, `short`, `lat` and `lng`. From level 61 the coordinates are those at the event itself (`3 MAP` below `2 PLAC`) when it has them, else those of webtrees' geographic data, else `null` – as the webtrees pedigree map does; before, a summary knew only the geographic data. Likewise `death.place`, `chr.place`, `buri.place` and the `marriage.place` of a family. |
+
+`…` before a field: wherever it occurs in the answer.
 
 ### `GET Families/{tree}`
 
@@ -449,13 +464,13 @@ Answer fields: `data`, `day`, `month`, `more`, `perDay`, `total`, `view`, `year`
 
 ### `GET Statistics/{tree}`
 
-The numbers of the webtrees chart “Statistics”: individuals by sex and living/deceased, births, deaths, marriages and divorces (totals and per century), families and children, records by kind. Counted by webtrees' own counting class and therefore as there: all records of the tree, also those the viewer may not see – the answer names no individual. Only when the chart “Statistics” is available to the user (`chart-disabled` otherwise). The most common surnames come from `Individuals?surnames=1`. From level 61 `part` returns the rest of the page instead, in the three parts in which webtrees loads it: `individuals` (first and last birth and death, lifespans, the oldest individuals, common given names), `families` (first and last marriage and divorce, age at marriage, age of the parents, children) and `other` (events, media by type, records with sources, the most common places). Privacy as on the page of webtrees: the whole tree is counted, a record the viewer may not see is not named (`null`). Not part of it, because webtrees offers them only as finished HTML: length of the marriages, age difference between spouses, families with the most grandchildren.
+The numbers of the webtrees chart “Statistics”: individuals by sex and living/deceased, births, deaths, marriages and divorces (totals and per century), families and children, records by kind. Counted by webtrees' own counting class and therefore as there: all records of the tree, also those the viewer may not see – the answer names no individual. Only when the chart “Statistics” is available to the user (`chart-disabled` otherwise). The most common surnames come from `Individuals?surnames=1`. From level 61 `part` returns the rest of the page instead, in the three parts in which webtrees loads it: `individuals` (first and last birth and death, lifespans, the oldest individuals, common given names), `families` (first and last marriage and divorce, age at marriage, children) and `other` (events, media by type, records with sources, the most common places). Privacy as on the page of webtrees: the whole tree is counted, a record the viewer may not see is not named (`null`). Not part of it, because webtrees offers them only as finished HTML: length of the marriages, age difference between spouses, families with the most grandchildren. Also not part of it: age of the parents at the birth of a child and the greatest age difference between siblings – webtrees' queries for them take minutes on a tree of 10,000 individuals.
 
 | parameter | | |
 |---|---|---|
 | `part` | optional | `individuals`, `families` or `other` (level 61): this part of the page instead of the totals |
 
-Answer fields: `children`, `events`, `families`, `individuals`, `lifespan`, `marriageAge`, `mediaByType`, `names`, `oldest`, `oldestLiving`, `parentAge`, `part`, `places`, `records`, `withSources` – full schema in openapi.json.
+Answer fields: `children`, `events`, `families`, `individuals`, `lifespan`, `marriageAge`, `mediaByType`, `names`, `oldest`, `oldestLiving`, `part`, `places`, `records`, `withSources` – full schema in openapi.json.
 
 | field | since | meaning |
 |---|---:|---|
@@ -475,15 +490,14 @@ Answer fields: `children`, `events`, `families`, `individuals`, `lifespan`, `mar
 | `oldestLiving` | 61 | The ten oldest living `males` and `females` – for members only, as in webtrees; `null` for visitors. Living means: a birth date and no death, burial or cremation. |
 | `names.commonGiven` | 61 | `part=individuals`: the ten most common given names for `all`, `males` and `females` with `name` and `count`; every given name of a person counts. `names.surnames` and `names.givenNames`: how many different ones the tree has. |
 | `marriageAge` | 61 | `part=families`: `youngestMale`, `youngestFemale`, `oldestMale`, `oldestFemale` – age at marriage with `days`, `years`, `age`, `person` and `family` (both `null` when the viewer may not see the family); `byCentury` the average age per century of the marriage like `lifespan.byCentury`. |
-| `parentAge` | 61 | `part=families`: `youngestFather`, `youngestMother`, `oldestFather`, `oldestMother` – age at the birth of a child with `days`, `years`, `age` and `person` (`null` when the viewer may not see them). |
-| `children.distribution` | 61 | `part=families`: how many `families` have how many `children`. `byCentury`: average number of children per century of the marriage. `largestFamilies`: up to ten families with `family` (identifier, name, both spouses) and `children`. `siblingGaps`: the greatest age differences between siblings with `family`, `older`, `younger` and `age`. Families the viewer may not see are left out. |
+| `children.distribution` | 61 | `part=families`: how many `families` have how many `children`. `byCentury`: average number of children per century of the marriage. `largestFamilies`: up to ten families with `family` (identifier, name, both spouses) and `children`. Families the viewer may not see are left out. |
 | `mediaByType` | 61 | `part=other`: media files per type with `label` and `count`. |
 | `withSources` | 61 | `part=other`: how many `individuals` and `families` cite a source. |
 | `places` | 61 | `part=other`: the ten most common places of `births`, `deaths` and `marriages` and the ten most common `countries` (top place level), each with `name`, `short` and `count` – counted over the whole tree, as on the page of webtrees. |
 
 ### `GET Search/{tree}`
 
-The three searches of webtrees, done by its own search service in the tree of the route. `mode=general` (default): the words of `q` (words in double quotes stay together) in individuals and families or in the kinds named in `in`; every kind answers with a list in the form of its list route and `more` tells per kind whether there were more than 1000. A record is found only through text the viewer may see. `mode=phonetic`: individuals whose given name, surname or place sounds like `firstname`, `lastname`, `place` (Russell or Daitch-Mokotoff). `mode=advanced`: individuals by the fields of the webtrees page “Advanced search” – `fields[INDI:NAME:SURN]=…`, with `modifiers[…]` for names (`EXACT`, the default, `BEGINS`, `CONTAINS`, `SDX`) and dates (`0`, the default, `1`, `2`, `5`, `10`, `20` years before and after); a place field takes the name of the place. `mode=fields` lists these fields with label, kind (`name`, `date`, `place`, `text`) and whether the webtrees form shows them from the start, and the modifiers with their labels – for a form of one's own. Phonetic and advanced answer with `total`, `more` and `individuals` (individual summaries, sorted by name, at most 1000). Searches by visitors are written to the search log of webtrees, as its own pages do. Errors: `invalid-value` (unknown mode, kind, field or modifier), `too-many-results` (webtrees gives up on too many hits).
+The three searches of webtrees, done by its own search service in the tree of the route. `mode=general` (default): the words of `q` (words in double quotes stay together) in individuals and families or in the kinds named in `in`; every kind answers with a list in the form of its list route (a family names its spouses only with `xref` and `name`) and `more` tells per kind whether there were more than 1000. A record is found only through text the viewer may see. `mode=phonetic`: individuals whose given name, surname or place sounds like `firstname`, `lastname`, `place` (Russell or Daitch-Mokotoff). `mode=advanced`: individuals by the fields of the webtrees page “Advanced search” – `fields[INDI:NAME:SURN]=…`, with `modifiers[…]` for names (`EXACT`, the default, `BEGINS`, `CONTAINS`, `SDX`) and dates (`0`, the default, `1`, `2`, `5`, `10`, `20` years before and after); a place field takes the name of the place. `mode=fields` lists these fields with label, kind (`name`, `date`, `place`, `text`) and whether the webtrees form shows them from the start, and the modifiers with their labels – for a form of one's own. Phonetic and advanced answer with `total`, `more` and `individuals` (individual summaries, sorted by name, at most 1000). Searches by visitors are written to the search log of webtrees, as its own pages do. Errors: `invalid-value` (unknown mode, kind, field or modifier), `too-many-results` (webtrees gives up on too many hits).
 
 | parameter | | |
 |---|---|---|
@@ -517,7 +531,7 @@ Answer fields: `address`, `canEdit`, `email`, `families`, `individuals`, `moreFa
 
 ### `GET Stories/{tree}`
 
-The texts of the webtrees module “Stories”. Without `xref` the list of the tree, as the module's own list: `id`, `title`, `languages` and `person` (individual summary). With `xref` the stories of this individual, each also with `body` – HTML as written by the manager, as shown in the tab “Stories”. Only stories of individuals the viewer may see and, when a story is limited to languages, only in the language of the request. The tab and the list are released separately in webtrees (module access for tabs and menus; by default for nobody): `stories-disabled` where the module is not available to the user.
+The texts of the webtrees module “Stories”. Without `xref` the list of the tree, as the module's own list: `id`, `title`, `languages` and `person` (individual summary). With `xref` the stories of this individual, each with `body` instead of `person` – HTML as written by the manager, as shown in the tab “Stories”. Only stories of individuals the viewer may see and, when a story is limited to languages, only in the language of the request. The tab and the list are released separately in webtrees (module access for tabs and menus; by default for nobody): `stories-disabled` where the module is not available to the user.
 
 | parameter | | |
 |---|---|---|
@@ -535,6 +549,12 @@ Answer fields: `stories`, `total` – full schema in openapi.json.
 The reports webtrees offers this user in this tree, sorted by title, each with what it asks for – read from the report's XML template as the webtrees page “Report setup” does, for a form of one's own. `inputs[]`: `name`, `label`, `type` (`text`, `checkbox`, `select`), `lookup` (`INDI`, `FAM`, `SOUR`, `DATE` or empty: what a text field expects), `default` and for a select the `options` with `value` and `label`. webtrees itself generates the report: open `runUrl` with `vars[<name>]=…` for every input, `format` (one of `formats`) and `destination` (one of `destinations`) in the user's session.
 
 Answer fields: `destinations`, `formats`, `reports`, `total` – full schema in openapi.json.
+
+### `GET Home/{tree}`
+
+What the manager wrote on the home page of the tree: `news` – the articles of the block “News”, newest first, with `id`, `subject`, `body` and `updated` (ISO 8601) – and `htmlBlocks` – the HTML blocks in the order of the page with `id`, `location` (`main` or `side`), `title` and `html`. Only blocks that are on the home page of this tree and that webtrees shows the user; an HTML block limited to languages only in the language of the request; embedded statistics (`#totalIndividuals#` …) are filled in by webtrees. `news` is `null` when the block is not on the page. `subject`, `body` and `html` are HTML as written by the manager.
+
+Answer fields: `htmlBlocks`, `news` – full schema in openapi.json.
 
 ### `GET Bookmarks/{tree}`
 
@@ -1018,93 +1038,105 @@ Body: `{xrefs: [I1, F1 …], privacy?: visitor|member|manager|none, media?, file
 
 ## Performance
 
-Measured 2026-12-10 with `tests/leistung.py` (generated trees, webtrees 2.2.6, SQLite, PHP 8.5.4 built-in server, x86_64 PC). Median of three calls in seconds; Visitor = not signed in (privacy checks per individual); size = answer for the admin.
+Measured 2026-12-11 with `tests/leistung.py` (generated trees, webtrees 2.2.6, SQLite, PHP 8.5.4 built-in server, x86_64 PC). Median of three calls in seconds; Visitor = not signed in (privacy checks per individual); size = answer for the admin.
 
 
-### 10000 individuals, 2002 families – GEDCOM import 10.7 s (4.2 MB)
+### 10000 individuals, 2002 families – GEDCOM import 14.0 s (4.2 MB)
 
 | Route | Parameters | Admin s | Visitor s | Size KB |
 |---|---|---:|---:|---:|
-| Info |  | 0.02 | 0.02 | 10 |
-| Individuals |  | 0.06 | 0.07 | 70 |
-| Individuals | page=50 | 0.08 | 0.08 | 70 |
-| Individuals | q=Müller | 0.07 | 0.07 | 70 |
-| Individuals | q=Anna Hanau scope=all | 0.17 | 0.16 | 69 |
-| Individual | xref=I1 | 0.03 | 0.03 | 12 |
-| Individual | xref=I9995 | 0.03 | 0.04 | 17 |
-| Pedigree | xref=I9995 generations=8 siblings=1 | 0.04 | 0.04 | 42 |
-| Descendants | xref=I1 generations=6 | 0.05 | 0.05 | 53 |
-| Relationship | xref1=I1 xref2=I9995 (empty answer) | 0.02 | 0.03 | 0 |
-| Relationship | xref1=I1 xref2=I361 | 0.03 | 0.03 | 5 |
-| Relationship | xref1=I361 xref2=I2 (empty answer) | 0.02 | 0.03 | 0 |
-| Relationship | xref1=I1 xref2=I361 recursion=99 | 0.03 | 0.03 | 5 |
-| Relationship | xref1=I361 xref2=I2 recursion=99 (empty answer) | 0.02 | 0.03 | 0 |
-| Family | xref=F1 | 0.03 | 0.03 | 12 |
-| Anniversaries | days=1 | 0.05 | 0.06 | 26 |
-| Anniversaries | days=14 | 0.35 | 0.38 | 53 |
-| Anniversaries | days=60 | 1.28 | 1.40 | 53 |
-| Calendar | view=day year=2026 month=6 day=15 | 0.10 | 0.10 | 66 |
-| Calendar | view=month year=2026 month=6 | 1.11 | 1.22 | 503 |
-| Calendar | view=month year=2026 month=6 of=living (empty answer) | 0.63 | 0.59 | 0 |
-| Calendar | view=year year=1900 (empty answer) | 0.02 | 0.02 | 0 |
-| Statistics |  | 0.08 | 0.08 | 1 |
-| Places | q= | 0.01 | 0.01 | 1 |
-| Places | list=1 | 0.66 | 0.95 | 3 |
-| Place | name=Offenbach, Offenbach, Hessen, Deutschland | 0.62 | 0.71 | 419 |
-| Place | name=Hessen, Deutschland | 0.47 | 0.45 | 1 |
-| Tags | type=INDI | 0.01 | 0.01 | 1 |
-| MediaList |  (empty answer) | 0.01 | 0.01 | 0 |
-| Pending |  (empty answer) | 0.01 | 0.01 | 0 |
-| Export, all pages (Admin) | 49 pages, 10000 individuals | 18.9 s in total | | |
-| Export, all pages (Visitor) | 49 pages, 10000 individuals | 18.8 s in total | | |
+| Info |  | 0.03 | 0.03 | 10 |
+| Individuals |  | 0.08 | 0.09 | 70 |
+| Individuals | page=50 | 0.11 | 0.12 | 70 |
+| Individuals | q=Müller | 0.09 | 0.09 | 70 |
+| Individuals | q=Anna Hanau scope=all | 0.21 | 0.20 | 69 |
+| Individual | xref=I1 | 0.04 | 0.04 | 12 |
+| Individual | xref=I9995 | 0.04 | 0.05 | 17 |
+| Pedigree | xref=I9995 generations=8 siblings=1 | 0.05 | 0.06 | 42 |
+| Descendants | xref=I1 generations=6 | 0.07 | 0.07 | 53 |
+| Relationship | xref1=I1 xref2=I9995 (empty answer) | 0.04 | 0.03 | 0 |
+| Relationship | xref1=I1 xref2=I361 | 0.04 | 0.04 | 5 |
+| Relationship | xref1=I361 xref2=I2 (empty answer) | 0.04 | 0.05 | 0 |
+| Relationship | xref1=I1 xref2=I361 recursion=99 | 0.05 | 0.04 | 5 |
+| Relationship | xref1=I361 xref2=I2 recursion=99 (empty answer) | 0.03 | 0.03 | 0 |
+| Family | xref=F1 | 0.03 | 0.04 | 12 |
+| Anniversaries | days=1 | 0.10 | 0.10 | 37 |
+| Anniversaries | days=14 | 0.54 | 0.67 | 54 |
+| Anniversaries ⚠ | days=60 | 1.85 | 2.02 | 54 |
+| Calendar | view=day year=2026 month=6 day=15 | 0.11 | 0.13 | 66 |
+| Calendar | view=month year=2026 month=6 | 1.64 | 1.87 | 572 |
+| Calendar | view=month year=2026 month=6 of=living (empty answer) | 0.85 | 0.82 | 0 |
+| Calendar | view=year year=1900 (empty answer) | 0.03 | 0.03 | 0 |
+| Statistics |  | 0.10 | 0.11 | 1 |
+| Search | q=Schmidt | 1.65 | 1.70 | 1556 |
+| Search | mode=phonetic lastname=Schmidt | 1.08 | 1.10 | 1399 |
+| Search | mode=advanced fields[INDI:NAME:SURN]=Schmidt | 1.10 | 1.09 | 1399 |
+| Statistics | part=individuals | 0.28 | 0.24 | 36 |
+| Statistics | part=families | 0.12 | 0.12 | 55 |
+| Statistics | part=other | 0.13 | 0.13 | 7 |
+| Places | q= | 0.02 | 0.02 | 1 |
+| Places | list=1 | 0.78 | 1.07 | 3 |
+| Place | name=Offenbach, Offenbach, Hessen, Deutschland | 0.77 | 0.99 | 419 |
+| Place | name=Hessen, Deutschland | 0.91 | 0.59 | 1 |
+| Tags | type=INDI | 0.01 | 0.02 | 1 |
+| MediaList |  (empty answer) | 0.01 | 0.02 | 0 |
+| Pending |  (empty answer) | 0.02 | 0.02 | 0 |
+| Export, all pages (Admin) | 49 pages, 10000 individuals | 31.0 s in total | | |
+| Export, all pages (Visitor) | 49 pages, 10000 individuals | 29.5 s in total | | |
 
 For comparison, the same file in Gramps 6.0.6 (free software, SQLite, command line):
 
 | | webtrees + api4webtrees | Gramps |
 |---|---:|---:|
-| Read the GEDCOM file | 10.7 s | 35.9 s |
-| Read everything once (API export, all pages / GEDCOM export) | 18.9 s | 11.1 s |
+| Read the GEDCOM file | 14.0 s | 46.2 s |
+| Read everything once (API export, all pages / GEDCOM export) | 31.0 s | 13.2 s |
 
-### 50000 individuals, 9988 families – GEDCOM import 50.0 s (21.3 MB)
+### 50000 individuals, 9988 families – GEDCOM import 60.7 s (21.3 MB)
 
 | Route | Parameters | Admin s | Visitor s | Size KB |
 |---|---|---:|---:|---:|
 | Info |  | 0.02 | 0.02 | 13 |
-| Individuals |  | 0.08 | 0.08 | 70 |
-| Individuals | page=50 | 0.11 | 0.11 | 70 |
-| Individuals | q=Müller | 0.12 | 0.11 | 70 |
-| Individuals | q=Anna Hanau scope=all | 0.59 | 0.59 | 69 |
-| Individual | xref=I1 | 0.07 | 0.07 | 12 |
-| Individual | xref=I49995 | 0.07 | 0.07 | 19 |
-| Pedigree | xref=I49995 generations=8 siblings=1 | 0.05 | 0.05 | 58 |
-| Descendants | xref=I1 generations=6 | 0.05 | 0.05 | 53 |
-| Relationship | xref1=I1 xref2=I49995 (empty answer) | 0.08 | 0.08 | 0 |
-| Relationship | xref1=I1 xref2=I361 | 0.09 | 0.08 | 5 |
-| Relationship | xref1=I361 xref2=I2 (empty answer) | 0.08 | 0.08 | 0 |
-| Relationship | xref1=I1 xref2=I361 recursion=99 | 0.09 | 0.09 | 5 |
-| Relationship | xref1=I361 xref2=I2 recursion=99 (empty answer) | 0.07 | 0.08 | 0 |
-| Family | xref=F1 | 0.02 | 0.03 | 12 |
-| Anniversaries | days=1 | 0.18 | 0.18 | 60 |
-| Anniversaries | days=14 | 1.52 | 1.69 | 60 |
-| Anniversaries ⚠ | days=60 | 6.05 | 6.63 | 60 |
-| Calendar | view=day year=2026 month=6 day=15 | 0.56 | 0.53 | 337 |
-| Calendar ⚠ | view=month year=2026 month=6 | 3.95 | 4.41 | 509 |
-| Calendar ⚠ | view=month year=2026 month=6 of=living (empty answer) | 3.48 | 3.13 | 0 |
-| Calendar | view=year year=1900 | 0.37 | 0.39 | 270 |
-| Statistics |  | 0.46 | 0.49 | 1 |
-| Places | q= | 0.02 | 0.02 | 1 |
-| Places ⚠ | list=1 | 3.68 | 4.92 | 3 |
-| Place ⚠ | name=Offenbach, Offenbach, Hessen, Deutschland | 1.88 | 2.37 | 539 |
-| Place ⚠ | name=Hessen, Deutschland | 3.16 | 2.67 | 1 |
-| Tags | type=INDI | 0.02 | 0.02 | 1 |
+| Individuals |  | 0.09 | 0.10 | 70 |
+| Individuals | page=50 | 0.12 | 0.13 | 70 |
+| Individuals | q=Müller | 0.13 | 0.13 | 70 |
+| Individuals | q=Anna Hanau scope=all | 0.66 | 0.66 | 69 |
+| Individual | xref=I1 | 0.08 | 0.08 | 12 |
+| Individual | xref=I49995 | 0.08 | 0.08 | 19 |
+| Pedigree | xref=I49995 generations=8 siblings=1 | 0.06 | 0.06 | 58 |
+| Descendants | xref=I1 generations=6 | 0.05 | 0.06 | 53 |
+| Relationship | xref1=I1 xref2=I49995 (empty answer) | 0.09 | 0.09 | 0 |
+| Relationship | xref1=I1 xref2=I361 | 0.09 | 0.09 | 5 |
+| Relationship | xref1=I361 xref2=I2 (empty answer) | 0.08 | 0.09 | 0 |
+| Relationship | xref1=I1 xref2=I361 recursion=99 | 0.10 | 0.11 | 5 |
+| Relationship | xref1=I361 xref2=I2 recursion=99 (empty answer) | 0.09 | 0.08 | 0 |
+| Family | xref=F1 | 0.03 | 0.03 | 12 |
+| Anniversaries | days=1 | 0.20 | 0.21 | 62 |
+| Anniversaries | days=14 | 1.72 | 1.85 | 62 |
+| Anniversaries ⚠ | days=60 | 6.76 | 7.31 | 62 |
+| Calendar | view=day year=2026 month=6 day=15 | 0.46 | 0.49 | 337 |
+| Calendar ⚠ | view=month year=2026 month=6 | 4.63 | 5.04 | 570 |
+| Calendar ⚠ | view=month year=2026 month=6 of=living (empty answer) | 3.23 | 3.35 | 0 |
+| Calendar | view=year year=1900 | 0.34 | 0.35 | 270 |
+| Statistics |  | 0.43 | 0.42 | 1 |
+| Search | q=Schmidt (empty answer) | 0.06 | 0.07 | 0 |
+| Search | mode=phonetic lastname=Schmidt | 1.26 | 1.33 | 1405 |
+| Search | mode=advanced fields[INDI:NAME:SURN]=Schmidt | 1.28 | 1.35 | 1405 |
+| Statistics | part=individuals | 1.20 | 1.02 | 36 |
+| Statistics | part=families | 0.35 | 0.36 | 55 |
+| Statistics | part=other | 0.48 | 0.47 | 7 |
+| Places | q= | 0.01 | 0.01 | 1 |
+| Places ⚠ | list=1 | 3.60 | 4.86 | 3 |
+| Place ⚠ | name=Offenbach, Offenbach, Hessen, Deutschland | 1.91 | 2.44 | 539 |
+| Place ⚠ | name=Hessen, Deutschland | 2.56 | 2.39 | 1 |
+| Tags | type=INDI | 0.02 | 0.01 | 1 |
 | MediaList |  (empty answer) | 0.01 | 0.01 | 0 |
 | Pending |  (empty answer) | 0.01 | 0.01 | 0 |
-| Export, all pages (Admin) | 240 pages, 50000 individuals | 103.0 s in total | | |
-| Export, all pages (Visitor) | 240 pages, 50000 individuals | 103.5 s in total | | |
+| Export, all pages (Admin) | 240 pages, 50000 individuals | 102.1 s in total | | |
+| Export, all pages (Visitor) | 240 pages, 50000 individuals | 101.7 s in total | | |
 
 For comparison, the same file in Gramps 6.0.6 (free software, SQLite, command line):
 
 | | webtrees + api4webtrees | Gramps |
 |---|---:|---:|
-| Read the GEDCOM file | 50.0 s | 211.9 s |
-| Read everything once (API export, all pages / GEDCOM export) | 103.0 s | 52.5 s |
+| Read the GEDCOM file | 60.7 s | 222.4 s |
+| Read everything once (API export, all pages / GEDCOM export) | 102.1 s | 54.4 s |

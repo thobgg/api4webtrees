@@ -172,10 +172,12 @@ trait SubmitterActions
                 'id'        => (int) $row->block_id,
                 'title'     => (string) ($settings['title'] ?? ''),
                 'languages' => $languages === '' ? [] : explode(',', $languages),
-                'person'    => $this->personSummary($person),
             ];
 
-            if ($xref !== '') {
+            // die Liste nennt die Person, die Abfrage je Person den Text
+            if ($xref === '') {
+                $story['person'] = $this->personSummary($person);
+            } else {
                 $story['body'] = (string) ($settings['story_body'] ?? '');
             }
 

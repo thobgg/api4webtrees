@@ -60,6 +60,7 @@ def leseaufrufe(baum="testbaum"):
         aufrufe.append(("Individuals", baum, {"q": q}))
         aufrufe.append(("Individuals", baum, {"q": q, "scope": "all"}))
     aufrufe.append(("Individuals", baum, {"surnames": 1}))
+    aufrufe += [("Individuals", baum, {"parents": 1}), ("Individuals", baum, {"surname": "Offen", "parents": 1})]
     alles = "individuals,families,sources,repositories,notes,locations"
     for q in ["", LEBEND, KONFIDENZ, NAME_PRIVAT, BERUF, GEHEIMBAUM, "Offen", "Offenbach", "Kirchenbuch"]:
         aufrufe.append(("Search", baum, {"q": q}))
@@ -74,7 +75,7 @@ def leseaufrufe(baum="testbaum"):
         aufrufe.append(("Search", baum, {"mode": "advanced", "fields[INDI:BIRT:PLAC]": ort}))
     aufrufe.append(("Search", baum, {"mode": "advanced", "fields[INDI:OCCU]": BERUF}))
     aufrufe.append(("Search", baum, {"mode": "advanced", "fields[INDI:BIRT:DATE]": "1990", "modifiers[INDI:BIRT:DATE]": "2"}))
-    aufrufe += [("Submitters", baum, {}), ("Stories", baum, {}), ("Reports", baum, {})]
+    aufrufe += [("Submitters", baum, {}), ("Stories", baum, {}), ("Reports", baum, {}), ("Home", baum, {})]
     aufrufe += [("Stories", baum, {"xref": x}) for x in personen]
     aufrufe.append(("Families", baum, {}))
     for name in ["Offen", "Markerlebend", "Markername", ""]:
@@ -815,14 +816,6 @@ class StufeDreissig(unittest.TestCase):
             self.assertIn(x["family"]["name"], kern, schluessel)
         self.assertTrue(h["youngestMale"]["days"] <= h["oldestMale"]["days"], h)
         self.assertTrue(h["byCentury"] and all(x["label"] and x["males"] >= 0 for x in h["byCentury"]), h)
-        el = st["parentAge"]
-        for schluessel, buchstabe in (("youngestFather", "M"), ("oldestFather", "M"), ("youngestMother", "F"), ("oldestMother", "F")):
-            x = el[schluessel]
-            self.assertTrue(x["days"] > 0, x)
-            self.assertEqual(buchstabe, x["person"]["sex"], schluessel)
-            self.assertIn(x["age"], kern, schluessel)
-            self.assertIn(x["person"]["name"], kern, schluessel)
-        self.assertTrue(el["youngestFather"]["days"] <= el["oldestFather"]["days"], el)
         k = st["children"]
         baum = umgebung.sql("SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum'")[0][0]
         self.assertEqual(umgebung.sql("SELECT COUNT(*) FROM wt_families WHERE f_file = ?", baum)[0][0],
@@ -832,10 +825,8 @@ class StufeDreissig(unittest.TestCase):
         self.assertTrue(k["largestFamilies"], k)
         self.assertEqual(sorted((x["children"] for x in k["largestFamilies"]), reverse=True), [x["children"] for x in k["largestFamilies"]])
         self.assertTrue(all(x["family"]["xref"] for x in k["largestFamilies"]))
-        self.assertTrue(k["siblingGaps"], "I4 1830 und I5 1835 in F1")
-        luecke = next(x for x in k["siblingGaps"] if x["family"]["xref"] == "F1")
-        self.assertEqual(("I4", "I5"), (luecke["older"]["xref"], luecke["younger"]["xref"]))
-        self.assertIn(luecke["age"], kern)
+        self.assertNotIn("parentAge", st)
+        self.assertNotIn("siblingGaps", k)
         # Besucher: F2 hat ein lebendes Kind - was der Besucher nicht sehen darf, wird nicht genannt
         gast = U.sitzung().get("Statistics", "testbaum", part="families").json
         self.assertEqual(st["marriageAge"]["byCentury"], gast["marriageAge"]["byCentury"])
@@ -894,7 +885,7 @@ class StufeDreissig(unittest.TestCase):
         self.assertTrue({"I1", "I2", "I4"} <= {p["xref"] for p in a["individuals"]}, a["individuals"])
         self.assertIn("F1", [f["xref"] for f in a["families"]])
         f1 = next(f for f in a["families"] if f["xref"] == "F1")
-        self.assertEqual(("I1", "I2"), (f1["husband"]["xref"], f1["wife"]["xref"]))
+        self.assertEqual(({"xref": "I1", "name": "Theodor Offen"}, "I2"), (f1["husband"], f1["wife"]["xref"]), "Partner nur mit Kennung und Name")
         self.assertEqual({"individuals": False, "families": False}, a["more"])
         self.assertNotIn("sources", a)
         q = s.get("Search", "testbaum", q="Kirchenbuch", **{"in": "sources,repositories,notes,locations"}).json
@@ -1033,6 +1024,7 @@ class StufeDreissig(unittest.TestCase):
             self.assertEqual([("Theodors Reise", "I1"), ("Lebharts Geschichte", "I3")], [(g["title"], g["person"]["xref"]) for g in liste["stories"]],
                              "die englische Geschichte gehoert nicht zur Sprache der Anfrage")
             self.assertNotIn("body", liste["stories"][0])
+            self.assertNotIn("person", s.get("Stories", "testbaum", xref="I1").json["stories"][0])
             eine = s.get("Stories", "testbaum", xref="I1").json
             self.assertEqual((1, "Theodors Reise", "<p>Er ging 1820 nach <b>Bieber</b>.</p>", []),
                              (eine["total"], eine["stories"][0]["title"], eine["stories"][0]["body"], eine["stories"][0]["languages"]))
@@ -1104,6 +1096,63 @@ class StufeDreissig(unittest.TestCase):
             self.assertNotIn("cemetery_report", [b["name"] for b in s.get("Reports", "testbaum").json["reports"]])
         finally:
             umgebung.sql("UPDATE wt_module SET status = 'enabled' WHERE module_name = 'cemetery_report'")
+
+    def test_eltern_in_der_personenliste(self):
+        """Individuals?parents=1 (Stufe 61): Vater und Mutter je Person - fuer Zweige eines Namens im Client."""
+        s = U.sitzung("admin")
+        ohne = s.get("Individuals", "testbaum", surname="Offen").json["data"]
+        self.assertNotIn("fatherXref", ohne[0])
+        mit = {p["xref"]: p for p in s.get("Individuals", "testbaum", surname="Offen", parents=1).json["data"]}
+        self.assertEqual(("I1", "I2"), (mit["I4"]["fatherXref"], mit["I4"]["motherXref"]))
+        self.assertEqual((None, None), (mit["I1"]["fatherXref"], mit["I1"]["motherXref"]), "ohne Elternfamilie")
+        # I3 ist Kind von I4 in F2 (ohne Mutter); der Besucher sieht den Lebenden gar nicht
+        alle = {p["xref"]: p for p in s.get("Individuals", "testbaum", parents=1).json["data"]}
+        self.assertEqual(("I4", None), (alle["I3"]["fatherXref"], alle["I3"]["motherXref"]))
+        self.assertNotIn("I3", [p["xref"] for p in U.sitzung().get("Individuals", "testbaum", parents=1).json["data"]])
+
+    def test_startseite(self):
+        """Home (Stufe 61): Neuigkeiten und HTML-Bloecke der Startseite des Baums, wie webtrees sie dem Benutzer zeigt."""
+        s = U.sitzung("admin")
+        baum = umgebung.sql("SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum'")[0][0]
+        vorher = s.get("Home", "testbaum").json
+        self.assertEqual([], vorher["news"], "der Block Neuigkeiten steht von Haus aus auf der Startseite, ohne Eintrag")
+        # Seine eigenen Bloecke legt der Kern dem Baum an, wenn die Startseite zum ersten Mal geoeffnet wird.
+        self.assertEqual(200, s._senden(urllib.request.Request(s.url("/tree/testbaum"))).status)
+        self.assertEqual(vorher, s.get("Home", "testbaum").json, "mit den Vorgaben dieselbe Antwort wie danach")
+        umgebung.sql("INSERT INTO wt_news (gedcom_id, subject, body, updated) VALUES (?, 'Alt', '<p>alter Text</p>', '2025-01-02 03:04:05')", baum)
+        umgebung.sql("INSERT INTO wt_news (gedcom_id, subject, body, updated) VALUES (?, 'Neu', '<p>neuer <b>Text</b></p>', '2026-06-07 08:09:10')", baum)
+        nummern = []
+        for ort, reihe, titel, html, sprachen in (("main", 90, "Willkommen", "<p>Der Baum hat #totalIndividuals# Personen.</p>", ""),
+                                                  ("side", 91, "Welcome", "<p>English only</p>", "en-GB,en-US")):
+            umgebung.sql("INSERT INTO wt_block (gedcom_id, location, block_order, module_name) VALUES (?, ?, ?, 'html')", baum, ort, reihe)
+            nr = umgebung.sql("SELECT MAX(block_id) FROM wt_block")[0][0]
+            nummern.append(nr)
+            for name, wert in (("title", titel), ("html", html), ("languages", sprachen)):
+                umgebung.sql("INSERT INTO wt_block_setting (block_id, setting_name, setting_value) VALUES (?, ?, ?)", nr, name, wert)
+        try:
+            a = s.get("Home", "testbaum").json
+            self.assertEqual([("Neu", "<p>neuer <b>Text</b></p>"), ("Alt", "<p>alter Text</p>")], [(n["subject"], n["body"]) for n in a["news"]], "neueste zuerst")
+            self.assertTrue(a["news"][0]["updated"].startswith("2026-06-07T08:09:10"), a["news"][0])
+            eigene = [b for b in a["htmlBlocks"] if b["id"] in nummern]
+            self.assertEqual([("Willkommen", "main")], [(b["title"], b["location"]) for b in eigene], "der englische Block gehoert nicht zur Sprache")
+            anzahl = umgebung.sql("SELECT COUNT(*) FROM wt_individuals WHERE i_file = ?", baum)[0][0]
+            self.assertEqual(f"<p>Der Baum hat {anzahl} Personen.</p>", eigene[0]["html"], "eingebettete Zahl vom Kern eingesetzt")
+            # der Besucher sieht dieselbe Startseite
+            gast = U.sitzung().get("Home", "testbaum").json
+            self.assertEqual((a["news"], [b["title"] for b in a["htmlBlocks"]]), (gast["news"], [b["title"] for b in gast["htmlBlocks"]]))
+            # Block Neuigkeiten von der Startseite genommen: news ist null
+            block = umgebung.sql("SELECT block_id, location, block_order FROM wt_block WHERE gedcom_id = ? AND module_name = 'gedcom_news'", baum)
+            umgebung.sql("DELETE FROM wt_block WHERE gedcom_id = ? AND module_name = 'gedcom_news'", baum)
+            try:
+                self.assertIsNone(s.get("Home", "testbaum").json["news"])
+            finally:
+                for nr, ort, reihe in block:
+                    umgebung.sql("INSERT INTO wt_block (block_id, gedcom_id, location, block_order, module_name) VALUES (?, ?, ?, ?, 'gedcom_news')", nr, baum, ort, reihe)
+        finally:
+            umgebung.sql("DELETE FROM wt_news WHERE gedcom_id = ? AND subject IN ('Alt', 'Neu')", baum)
+            for nr in nummern:
+                umgebung.sql("DELETE FROM wt_block_setting WHERE block_id = ?", nr)
+                umgebung.sql("DELETE FROM wt_block WHERE block_id = ?", nr)
 
     def test_name_ohne_leerzeichen_vor_dem_familiennamen(self):
         """Heredis schreibt "Benoit Joseph/PRUVOST/": die Ausgabe ergaenzt das Leerzeichen, die Daten bleiben."""
