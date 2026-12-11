@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.42.0 – not yet released
+## 1.42.0 – 2026-12-11
+Level 61 in one release: what a client still lacked to read a tree the way webtrees shows it – six new read routes
+(`Search`, `Submitters`, `Submitter`, `Stories`, `Reports`, `Home`), the rest of the statistics page, and some fields.
+Everything is additive – existing answers keep their fields.
+
 **Level 61 – a shared note at an event names its identifier.**
 A field. Every fact now has `noteXrefs`, in the order of `notes`: the identifier of the shared note when the note hangs
 at the event as a link (`2 NOTE @N1@`), else `null`. So far only a note at the record itself (`1 NOTE @N1@`) named it
