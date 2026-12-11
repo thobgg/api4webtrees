@@ -39,6 +39,11 @@ JSON API for webtrees 2.2, used by wtAnd, wtWin/wtTux and nas4webtrees. Machine-
 | `GET Anniversaries/{tree}` | 4 | visitor | Birthdays, weddings and deaths in the next `days` days. |
 | `GET Calendar/{tree}` | 58 | visitor | The events of a day, a month or a year, like the calendar of webtrees and computed by the same functions. |
 | `GET Statistics/{tree}` | 59 | visitor | The numbers of the webtrees chart “Statistics”: individuals by sex and living/deceased, births, deaths, marriages and divorces (totals and per century), families and children, records by kind. |
+| `GET Search/{tree}` | 61 | visitor | The three searches of webtrees, done by its own search service in the tree of the route. |
+| `GET Submitters/{tree}` | 61 | visitor | All submitters (`SUBM` records) the viewer may see, like the webtrees list “Submitters”, sorted by name. |
+| `GET Submitter/{tree}` | 61 | visitor | One submitter: name, address, phone, e-mail, web address, notes and the individuals and families that refer to it – only those the viewer may see, at most 1000 each (`moreIndividuals`, `moreFamilies`). |
+| `GET Stories/{tree}` | 61 | visitor | The texts of the webtrees module “Stories”. |
+| `GET Reports/{tree}` | 61 | visitor | The reports webtrees offers this user in this tree, sorted by title, each with what it asks for – read from the report's XML template as the webtrees page “Report setup” does, for a form of one's own. |
 | `GET Bookmarks/{tree}` | 11 | member | The signed-in user's bookmarks in this tree. |
 | `POST Bookmarks/{tree}` | 11 | member | Add or remove a bookmark; answers with both lists. |
 | `GET Pending/{tree}` | 5 | moderator | Records with pending changes. |
@@ -134,6 +139,7 @@ Answer fields: `data`, `nextPage`, `page` – full schema in openapi.json.
 | `…lifespanGedcom` | 44 | `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary. |
 | `…birth.tag` | 51 | The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary. |
 | `…death.tag` | 51 | The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary. |
+| `…birth.place` | 61 | `name`, `short`, `lat` and `lng`. From level 61 the coordinates are those at the event itself (`3 MAP` below `2 PLAC`) when it has them, else those of webtrees' geographic data, else `null` – as the webtrees pedigree map does; before, a summary knew only the geographic data. Likewise `death.place`, `chr.place`, `buri.place` and the `marriage.place` of a family. |
 
 `…` before a field: wherever it occurs in the answer.
 
@@ -146,10 +152,11 @@ One individual with facts, parent/spouse/step families, media and – with `rela
 | `xref` | required | Record identifier, e.g. `I123` |
 | `relativeTo` | optional | Relationship relative to this individual (default: own individual) |
 
-Answer fields: `associatedIn`, `canEdit`, `facts`, `lastChange`, `media`, `parentFamilies`, `person`, `relationship`, `spouseFamilies`, `stepFamilies`, `tasks`, `uids` – full schema in openapi.json.
+Answer fields: `associatedIn`, `canEdit`, `facts`, `historicEvents`, `lastChange`, `media`, `parentFamilies`, `person`, `relationship`, `spouseFamilies`, `stepFamilies`, `tasks`, `uids` – full schema in openapi.json.
 
 | field | since | meaning |
 |---|---:|---|
+| `historicEvents` | 61 | The historic events webtrees mixes into the life of the individual – from its modules “Historic events” (British monarchs, US presidents, Austrian history …) that the site has enabled, between birth and death, sorted by date: `tag`, `label`, `value`, `type`, `date`, `place`, `note` and `source` (the text of `2 SOUR`, often a Markdown link). In the language of the request; empty when no such module is enabled or it has nothing in this language. |
 | `…facts[].pending` | 28 | `true`: a change waiting for approval, visible only to users whom webtrees shows pending changes, i.e. editors and moderators. |
 | `person.sex` | 28 | The value the user sees in the facts, also while a change of sex is pending. |
 | `…facts[].noteXrefs` | 61 | For each entry of `notes` the identifier of the shared note when the note hangs at the event as a link (`2 NOTE @N1@`), else `null` – for a link to `GET Note`. Same order as `notes`. |
@@ -194,6 +201,7 @@ Answer fields: `access`, `children`, `facts`, `husband`, `lastChange`, `marriage
 | `…lifespanGedcom` | 44 | `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary. |
 | `…birth.tag` | 51 | The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary. |
 | `…death.tag` | 51 | The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary. |
+| `…birth.place` | 61 | `name`, `short`, `lat` and `lng`. From level 61 the coordinates are those at the event itself (`3 MAP` below `2 PLAC`) when it has them, else those of webtrees' geographic data, else `null` – as the webtrees pedigree map does; before, a summary knew only the geographic data. Likewise `death.place`, `chr.place`, `buri.place` and the `marriage.place` of a family. |
 
 `…` before a field: wherever it occurs in the answer.
 
@@ -218,6 +226,7 @@ Answer fields: `ancestors`, `generations`, `root` – full schema in openapi.jso
 | `…lifespanGedcom` | 44 | `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary. |
 | `…birth.tag` | 51 | The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary. |
 | `…death.tag` | 51 | The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary. |
+| `…birth.place` | 61 | `name`, `short`, `lat` and `lng`. From level 61 the coordinates are those at the event itself (`3 MAP` below `2 PLAC`) when it has them, else those of webtrees' geographic data, else `null` – as the webtrees pedigree map does; before, a summary knew only the geographic data. Likewise `death.place`, `chr.place`, `buri.place` and the `marriage.place` of a family. |
 
 `…` before a field: wherever it occurs in the answer.
 
@@ -241,6 +250,7 @@ Answer fields: `generations`, `root`, `tree` – full schema in openapi.json.
 | `…lifespanGedcom` | 44 | `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary. |
 | `…birth.tag` | 51 | The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary. |
 | `…death.tag` | 51 | The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary. |
+| `…birth.place` | 61 | `name`, `short`, `lat` and `lng`. From level 61 the coordinates are those at the event itself (`3 MAP` below `2 PLAC`) when it has them, else those of webtrees' geographic data, else `null` – as the webtrees pedigree map does; before, a summary knew only the geographic data. Likewise `death.place`, `chr.place`, `buri.place` and the `marriage.place` of a family. |
 
 `…` before a field: wherever it occurs in the answer.
 
@@ -274,6 +284,7 @@ Answer fields: `ancestors`, `maxRecursion`, `more`, `paths`, `recursion`, `xref1
 | `…lifespanGedcom` | 44 | `{birth, death}`: the dates behind `lifespan` as stored, e.g. `ABT 1865`, `BET 1915 AND 1918` (`null` where there is none) – `lifespan` shows only the years, so a client can mark uncertain ones; `birth.date` and `death.date` carry them as `gedcom`. A date that is only text in brackets (`(about 1900)`) comes with that text, `year` 0 and `jd` 0. In every individual summary. |
 | `…birth.tag` | 51 | The event the date comes from (`BIRT`, else `CHR`, `BAPM`), so a client can write “baptised” instead of “born”. In every individual summary. |
 | `…death.tag` | 51 | The event the date comes from (`DEAT`, else `BURI`, `CREM`). In every individual summary. |
+| `…birth.place` | 61 | `name`, `short`, `lat` and `lng`. From level 61 the coordinates are those at the event itself (`3 MAP` below `2 PLAC`) when it has them, else those of webtrees' geographic data, else `null` – as the webtrees pedigree map does; before, a summary knew only the geographic data. Likewise `death.place`, `chr.place`, `buri.place` and the `marriage.place` of a family. |
 
 `…` before a field: wherever it occurs in the answer.
 
@@ -438,9 +449,13 @@ Answer fields: `data`, `day`, `month`, `more`, `perDay`, `total`, `view`, `year`
 
 ### `GET Statistics/{tree}`
 
-The numbers of the webtrees chart “Statistics”: individuals by sex and living/deceased, births, deaths, marriages and divorces (totals and per century), families and children, records by kind. Counted by webtrees' own counting class and therefore as there: all records of the tree, also those the viewer may not see – the answer names no individual. Only when the chart “Statistics” is available to the user (`chart-disabled` otherwise). The most common surnames come from `Individuals?surnames=1`.
+The numbers of the webtrees chart “Statistics”: individuals by sex and living/deceased, births, deaths, marriages and divorces (totals and per century), families and children, records by kind. Counted by webtrees' own counting class and therefore as there: all records of the tree, also those the viewer may not see – the answer names no individual. Only when the chart “Statistics” is available to the user (`chart-disabled` otherwise). The most common surnames come from `Individuals?surnames=1`. From level 61 `part` returns the rest of the page instead, in the three parts in which webtrees loads it: `individuals` (first and last birth and death, lifespans, the oldest individuals, common given names), `families` (first and last marriage and divorce, age at marriage, age of the parents, children) and `other` (events, media by type, records with sources, the most common places). Privacy as on the page of webtrees: the whole tree is counted, a record the viewer may not see is not named (`null`). Not part of it, because webtrees offers them only as finished HTML: length of the marriages, age difference between spouses, families with the most grandchildren.
 
-Answer fields: `events`, `families`, `individuals`, `records` – full schema in openapi.json.
+| parameter | | |
+|---|---|---|
+| `part` | optional | `individuals`, `families` or `other` (level 61): this part of the page instead of the totals |
+
+Answer fields: `children`, `events`, `families`, `individuals`, `lifespan`, `marriageAge`, `mediaByType`, `names`, `oldest`, `oldestLiving`, `parentAge`, `part`, `places`, `records`, `withSources` – full schema in openapi.json.
 
 | field | since | meaning |
 |---|---:|---|
@@ -450,6 +465,76 @@ Answer fields: `events`, `families`, `individuals`, `records` – full schema in
 | `families.averageChildren` |  | Children per family, rounded to two decimals. |
 | `records.total` |  | Individuals, families, media objects, notes, repositories and sources together. |
 | `records.places` |  | All place levels of the tree, as webtrees counts them (“Offenbach, Hessen” counts two) – more than `Places?list=1` shows, which lists only places with events the viewer may see. |
+| `part` | 61 | With `part`: the part answered; the fields below it are those of this part only. |
+| `events.firstBirth` | 61 | `part=individuals`: the earliest dated birth – `year`, `date` (the year as webtrees displays it), `tag`, `label` and the record as `person` or `family` (both `null` when the viewer may not see it); `null` without such an event. `lastBirth`, `firstDeath`, `lastDeath` likewise, with `part=families` `firstMarriage`, `lastMarriage`, `firstDivorce`, `lastDivorce`, with `part=other` `first` and `last` over births, deaths, marriages and divorces including baptisms, burials and the like. |
+| `events.divorcesByCentury` | 61 | `part=families`: like `marriagesByCentury`. |
+| `events.total` | 61 | `part=other`: all dated entries of the tree, as “Total events” on the page. |
+| `lifespan.average` | 61 | `part=individuals`: average age at death for `all`, `males` and `females`, each with `days`, `years` (rounded down) and `age` as webtrees words it (“67 years”). |
+| `lifespan.byCentury` | 61 | Average age at death per century of death: `males`, `females` and `average` (the mean of the two, as in the chart of webtrees), in years with one decimal. |
+| `oldest` | 61 | `part=individuals`: the ten `males` and `females` who lived longest, each with `person` (individual summary), `days` and `age`. |
+| `oldestLiving` | 61 | The ten oldest living `males` and `females` – for members only, as in webtrees; `null` for visitors. Living means: a birth date and no death, burial or cremation. |
+| `names.commonGiven` | 61 | `part=individuals`: the ten most common given names for `all`, `males` and `females` with `name` and `count`; every given name of a person counts. `names.surnames` and `names.givenNames`: how many different ones the tree has. |
+| `marriageAge` | 61 | `part=families`: `youngestMale`, `youngestFemale`, `oldestMale`, `oldestFemale` – age at marriage with `days`, `years`, `age`, `person` and `family` (both `null` when the viewer may not see the family); `byCentury` the average age per century of the marriage like `lifespan.byCentury`. |
+| `parentAge` | 61 | `part=families`: `youngestFather`, `youngestMother`, `oldestFather`, `oldestMother` – age at the birth of a child with `days`, `years`, `age` and `person` (`null` when the viewer may not see them). |
+| `children.distribution` | 61 | `part=families`: how many `families` have how many `children`. `byCentury`: average number of children per century of the marriage. `largestFamilies`: up to ten families with `family` (identifier, name, both spouses) and `children`. `siblingGaps`: the greatest age differences between siblings with `family`, `older`, `younger` and `age`. Families the viewer may not see are left out. |
+| `mediaByType` | 61 | `part=other`: media files per type with `label` and `count`. |
+| `withSources` | 61 | `part=other`: how many `individuals` and `families` cite a source. |
+| `places` | 61 | `part=other`: the ten most common places of `births`, `deaths` and `marriages` and the ten most common `countries` (top place level), each with `name`, `short` and `count` – counted over the whole tree, as on the page of webtrees. |
+
+### `GET Search/{tree}`
+
+The three searches of webtrees, done by its own search service in the tree of the route. `mode=general` (default): the words of `q` (words in double quotes stay together) in individuals and families or in the kinds named in `in`; every kind answers with a list in the form of its list route and `more` tells per kind whether there were more than 1000. A record is found only through text the viewer may see. `mode=phonetic`: individuals whose given name, surname or place sounds like `firstname`, `lastname`, `place` (Russell or Daitch-Mokotoff). `mode=advanced`: individuals by the fields of the webtrees page “Advanced search” – `fields[INDI:NAME:SURN]=…`, with `modifiers[…]` for names (`EXACT`, the default, `BEGINS`, `CONTAINS`, `SDX`) and dates (`0`, the default, `1`, `2`, `5`, `10`, `20` years before and after); a place field takes the name of the place. `mode=fields` lists these fields with label, kind (`name`, `date`, `place`, `text`) and whether the webtrees form shows them from the start, and the modifiers with their labels – for a form of one's own. Phonetic and advanced answer with `total`, `more` and `individuals` (individual summaries, sorted by name, at most 1000). Searches by visitors are written to the search log of webtrees, as its own pages do. Errors: `invalid-value` (unknown mode, kind, field or modifier), `too-many-results` (webtrees gives up on too many hits).
+
+| parameter | | |
+|---|---|---|
+| `mode` | optional | `general` (default), `phonetic`, `advanced` or `fields` |
+| `q` | optional | General: search words |
+| `in` | optional | General: kinds, comma-separated – `individuals`, `families`, `sources`, `repositories`, `notes`, `locations` (`_LOC` records); default `individuals,families` |
+| `firstname` | optional | Phonetic: given name |
+| `lastname` | optional | Phonetic: surname |
+| `place` | optional | Phonetic: place |
+| `soundex` | optional | Phonetic: `Russell` (default) or `DaitchM` |
+| `fields[…]` | optional | Advanced: value per field, e.g. `fields[INDI:BIRT:DATE]=1850` |
+| `modifiers[…]` | optional | Advanced: modifier per name or date field |
+
+Answer fields: `dateModifiers`, `families`, `fields`, `in`, `individuals`, `locations`, `mode`, `more`, `nameModifiers`, `notes`, `query`, `repositories`, `soundex`, `sources`, `total` – full schema in openapi.json.
+
+### `GET Submitters/{tree}`
+
+All submitters (`SUBM` records) the viewer may see, like the webtrees list “Submitters”, sorted by name. webtrees keeps submitters confidential by default (privacy of the tree, `SUBM`), then only managers see them.
+
+Answer fields: `submitters`, `total` – full schema in openapi.json.
+
+### `GET Submitter/{tree}`
+
+One submitter: name, address, phone, e-mail, web address, notes and the individuals and families that refer to it – only those the viewer may see, at most 1000 each (`moreIndividuals`, `moreFamilies`).
+
+| parameter | | |
+|---|---|---|
+| `xref` | required | Record identifier, e.g. `I123` |
+
+Answer fields: `address`, `canEdit`, `email`, `families`, `individuals`, `moreFamilies`, `moreIndividuals`, `name`, `notes`, `phone`, `url`, `www`, `xref` – full schema in openapi.json.
+
+### `GET Stories/{tree}`
+
+The texts of the webtrees module “Stories”. Without `xref` the list of the tree, as the module's own list: `id`, `title`, `languages` and `person` (individual summary). With `xref` the stories of this individual, each also with `body` – HTML as written by the manager, as shown in the tab “Stories”. Only stories of individuals the viewer may see and, when a story is limited to languages, only in the language of the request. The tab and the list are released separately in webtrees (module access for tabs and menus; by default for nobody): `stories-disabled` where the module is not available to the user.
+
+| parameter | | |
+|---|---|---|
+| `xref` | optional | Individual; without it the list of the tree |
+
+Answer fields: `stories`, `total` – full schema in openapi.json.
+
+| field | since | meaning |
+|---|---:|---|
+| `stories[].body` | 61 | Only with `xref`: the text as HTML. |
+| `stories[].languages` | 61 | The languages the story is limited to (`de`, `en-GB` …); empty: every language. |
+
+### `GET Reports/{tree}`
+
+The reports webtrees offers this user in this tree, sorted by title, each with what it asks for – read from the report's XML template as the webtrees page “Report setup” does, for a form of one's own. `inputs[]`: `name`, `label`, `type` (`text`, `checkbox`, `select`), `lookup` (`INDI`, `FAM`, `SOUR`, `DATE` or empty: what a text field expects), `default` and for a select the `options` with `value` and `label`. webtrees itself generates the report: open `runUrl` with `vars[<name>]=…` for every input, `format` (one of `formats`) and `destination` (one of `destinations`) in the user's session.
+
+Answer fields: `destinations`, `formats`, `reports`, `total` – full schema in openapi.json.
 
 ### `GET Bookmarks/{tree}`
 
@@ -906,6 +991,7 @@ Body: `{xrefs: [I1, F1 …], privacy?: visitor|member|manager|none, media?, file
 | 403 | `pair-invalid` |
 | 403 | `privacy-not-allowed` |
 | 403 | `private` |
+| 403 | `stories-disabled` |
 | 403 | `tree-disabled` |
 | 403 | `upload-not-allowed` |
 | 404 | `citation-not-found` |

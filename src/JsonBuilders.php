@@ -11,6 +11,7 @@ use Fisharebest\Webtrees\Elements\RelationIsDescriptor;
 use Fisharebest\Webtrees\Elements\UnknownElement;
 use Fisharebest\Webtrees\Fact;
 use Fisharebest\Webtrees\Family;
+use Fisharebest\Webtrees\Gedcom;
 use Fisharebest\Webtrees\GedcomRecord;
 use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Individual;
@@ -167,8 +168,8 @@ trait JsonBuilders
             'lifespanGedcom' => ['birth' => $life['birth'], 'death' => $life['death']],
             // ab Stufe 51: birth.tag und death.tag nennen das Ereignis, aus dem das Datum stammt (BIRT, sonst CHR, BAPM;
             // DEAT, sonst BURI, CREM) - ein Client kann "getauft" statt "geboren" schreiben
-            'birth'      => $this->eventJson($individual->getBirthDate(), $individual->getBirthPlace(), $life['birth'] ?? '', $life['birthTag']),
-            'death'      => $this->eventJson($individual->getDeathDate(), $individual->getDeathPlace(), $life['death'] ?? '', $life['deathTag']),
+            'birth'      => $this->eventJson($individual->getBirthDate(), $individual->getBirthPlace(), $life['birth'] ?? '', $life['birthTag'], $this->eventCoordinates($individual, Gedcom::BIRTH_EVENTS, $individual->getBirthPlace())),
+            'death'      => $this->eventJson($individual->getDeathDate(), $individual->getDeathPlace(), $life['death'] ?? '', $life['deathTag'], $this->eventCoordinates($individual, Gedcom::DEATH_EVENTS, $individual->getDeathPlace())),
             // ab Stufe 14: Rufname, Taufe, Begraebnis und erster Beruf - fuer Tafeln und Listen, ohne die Person
             // einzeln abzurufen. facts() liefert fuer nicht sichtbare Personen nichts, dann bleibt alles leer.
             'call'       => $individual->canShowName() ? $this->callName($individual, $primary['full'] ?? '') : '',
@@ -250,7 +251,7 @@ trait JsonBuilders
             $fact = $individual->facts([$tag])->first();
 
             if ($fact instanceof Fact) {
-                return $this->eventJson($fact->date(), $fact->place());
+                return $this->eventJson($fact->date(), $fact->place(), '', false, [$fact->latitude(), $fact->longitude()]);
             }
         }
 
@@ -303,7 +304,7 @@ trait JsonBuilders
             'husband'  => $husband instanceof Individual ? $this->personSummary($husband, $with_counts) : null,
             'wife'     => $wife instanceof Individual ? $this->personSummary($wife, $with_counts) : null,
             'spouse'   => $spouse instanceof Individual ? $this->personSummary($spouse, $with_counts) : null,
-            'marriage' => $this->eventJson($family->getMarriageDate(), $family->getMarriagePlace()),
+            'marriage' => $this->eventJson($family->getMarriageDate(), $family->getMarriagePlace(), '', false, $this->eventCoordinates($family, Gedcom::MARRIAGE_EVENTS, $family->getMarriagePlace())),
             'facts'    => $this->factsJson($family),
             'children' => $children,
             // Ab Stufe 36: wer die Familie sehen darf
@@ -344,7 +345,7 @@ trait JsonBuilders
                 $families[] = [
                     'xref'     => $family->xref(),
                     'spouse'   => $spouse instanceof Individual ? $this->personSummary($spouse) : null,
-                    'marriage' => $this->eventJson($family->getMarriageDate(), $family->getMarriagePlace()),
+                    'marriage' => $this->eventJson($family->getMarriageDate(), $family->getMarriagePlace(), '', false, $this->eventCoordinates($family, Gedcom::MARRIAGE_EVENTS, $family->getMarriagePlace())),
                     'children' => $children,
                 ];
             }
@@ -938,10 +939,10 @@ trait JsonBuilders
         return ['birth' => $birth, 'death' => $death, 'birthTag' => $birth_tag, 'deathTag' => $death_tag];
     }
 
-    private function eventJson(Date $date, Place $place, string $gedcom = '', string|null|false $tag = false): array|null
+    private function eventJson(Date $date, Place $place, string $gedcom = '', string|null|false $tag = false, array $coordinates = [null, null]): array|null
     {
         $date_json  = $this->dateJson($date, $gedcom);
-        $place_json = $this->placeJson($place, null, null);
+        $place_json = $this->placeJson($place, $coordinates[0], $coordinates[1]);
 
         if ($date_json === null && $place_json === null) {
             return null;
@@ -949,6 +950,30 @@ trait JsonBuilders
 
         // $tag nur bei Geburt und Tod einer Person (ab Stufe 51): das Ereignis, aus dem das Datum stammt
         return ['date' => $date_json, 'place' => $place_json] + ($tag === false ? [] : ['tag' => $tag]);
+    }
+
+    /**
+     * Ab Stufe 61: die Koordinaten, die am Ereignis selbst stehen (3 MAP unter 2 PLAC) - vom ersten der Ereignisse $tags,
+     * das diesen Ort nennt und Koordinaten hat. So rechnet auch die Karte der Vorfahren im Kern: erst das Ereignis, dann
+     * die geografischen Daten von webtrees (das Zweite uebernimmt placeJson()).
+     *
+     * @param array<string> $tags
+     *
+     * @return array{0:float|null,1:float|null}
+     */
+    private function eventCoordinates(GedcomRecord $record, array $tags, Place $place): array
+    {
+        if ($place->gedcomName() === '') {
+            return [null, null];
+        }
+
+        foreach ($record->facts($tags) as $fact) {
+            if ($fact->place()->gedcomName() === $place->gedcomName() && $fact->latitude() !== null && $fact->longitude() !== null) {
+                return [$fact->latitude(), $fact->longitude()];
+            }
+        }
+
+        return [null, null];
     }
 
     private const CALENDAR_NAMES = [

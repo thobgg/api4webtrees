@@ -25,10 +25,12 @@ use Fisharebest\Webtrees\Place;
 use Fisharebest\Webtrees\Module\ModuleInterface;
 use Fisharebest\Webtrees\Registry;
 use Fisharebest\Webtrees\Repository;
+use Fisharebest\Webtrees\Gedcom;
 use Fisharebest\Webtrees\GedcomRecord;
 use Fisharebest\Webtrees\Source;
 use Fisharebest\Webtrees\StatisticsData;
 use Fisharebest\Webtrees\Services\CalendarService;
+use Fisharebest\Webtrees\Services\IndividualFactsService;
 use Fisharebest\Webtrees\Services\LinkedRecordService;
 use Fisharebest\Webtrees\Services\ModuleService;
 use Fisharebest\Webtrees\Services\PendingChangesService;
@@ -404,7 +406,7 @@ trait ReadActions
                 'url'           => $family->url(),
                 'husband'       => $husband instanceof Individual ? $this->personSummary($husband) : null,
                 'wife'          => $wife instanceof Individual ? $this->personSummary($wife) : null,
-                'marriage'      => $this->eventJson($family->getMarriageDate(), $family->getMarriagePlace()),
+                'marriage'      => $this->eventJson($family->getMarriageDate(), $family->getMarriagePlace(), '', false, $this->eventCoordinates($family, Gedcom::MARRIAGE_EVENTS, $family->getMarriagePlace())),
                 'childrenCount' => $family->children()->count(),
             ];
         }
@@ -772,6 +774,8 @@ trait ReadActions
             'media'          => $this->mediaJson($individual),
             // ab Stufe 19: wo diese Person Pate, Trauzeuge ... ist (Gegenrichtung zu associates an den Fakten)
             'associatedIn'   => $this->associatedIn($individual),
+            // Ab Stufe 61: die historischen Ereignisse, die webtrees in den Lebenslauf mischt (Module "Historische Ereignisse")
+            'historicEvents' => $this->historicEventsJson($individual),
             // Ab Stufe 30: Forschungsaufgaben (_TODO) und letzte Aenderung (CHAN) der Person
             'tasks'          => $this->tasksJson($individual),
             'lastChange'     => $this->lastChangeJson($individual),
@@ -1193,6 +1197,35 @@ trait ReadActions
     }
 
     /**
+     * Ab Stufe 61: die historischen Ereignisse zwischen Geburt und Tod der Person aus den dafuer eingeschalteten Modulen
+     * von webtrees (britische Monarchen, US-Praesidenten ...), wie sie der Reiter "Fakten und Ereignisse" einmischt -
+     * ausgewaehlt vom Dienst des Kerns, nach Datum sortiert. Leer, wenn kein solches Modul eingeschaltet ist.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    private function historicEventsJson(Individual $individual): array
+    {
+        if (!$individual->canShow()) {
+            return [];
+        }
+
+        return Registry::container()->get(IndividualFactsService::class)->historicFacts($individual)
+            ->sort(static fn (Fact $a, Fact $b): int => $a->date()->julianDay() <=> $b->date()->julianDay())
+            ->map(fn (Fact $fact): array => [
+                'tag'   => $this->shortTag($fact->tag()),
+                'label' => $this->factLabel($fact),
+                'value' => $this->plainLines($fact->value()),
+                'type'  => $this->plainLines($fact->attribute('TYPE')),
+                'date'  => $this->dateJson($fact->date()),
+                'place' => $this->placeJson($fact->place(), null, null),
+                'note'  => $this->plainLines($fact->attribute('NOTE')),
+                'source' => $fact->attribute('SOUR'),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
      * Statistik des Baums (ab Stufe 59): die Zahlen des Diagramms "Statistik" von webtrees - Personen nach Geschlecht
      * und lebend/verstorben, Geburten, Todesfaelle, Heiraten und Scheidungen (Summe und je Jahrhundert), Familien und
      * Kinder, Datensaetze je Art.
@@ -1213,6 +1246,20 @@ trait ReadActions
         }
 
         $data = new StatisticsData($tree, Registry::container()->get(UserService::class));
+
+        // Ab Stufe 61: die uebrigen Zahlen der Seite, in den drei Teilen, in denen der Kern sie nachlaedt
+        $part = Validator::queryParams($request)->string('part', '');
+
+        if ($part !== '') {
+            $answer = match ($part) {
+                'individuals' => $this->statisticsIndividuals($tree, $data),
+                'families'    => $this->statisticsFamilies($tree, $data),
+                'other'       => $this->statisticsOther($tree, $data),
+                default       => null,
+            };
+
+            return $answer === null ? $this->error(400, 'invalid-value') : response(['part' => $part] + $answer);
+        }
 
         // Das Geschlecht nicht ueber countIndividualsBySex(): die Funktion nimmt in webtrees 2.2 einen Text, in 2.3 ein Enum.
         $by_sex = DB::table('individuals')
@@ -1863,7 +1910,7 @@ trait ReadActions
             'husband'  => $family->husband()?->xref(),
             'wife'     => $family->wife()?->xref(),
             'children' => $family->children()->map(static fn (Individual $child): string => $child->xref())->values()->all(),
-            'marriage' => $visible ? $this->eventJson($family->getMarriageDate(), $family->getMarriagePlace()) : null,
+            'marriage' => $visible ? $this->eventJson($family->getMarriageDate(), $family->getMarriagePlace(), '', false, $this->eventCoordinates($family, Gedcom::MARRIAGE_EVENTS, $family->getMarriagePlace())) : null,
             'facts'    => $visible ? $this->factsJson($family) : [],
             'media'    => $visible ? $this->mediaJson($family) : [],
         ];

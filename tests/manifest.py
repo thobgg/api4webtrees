@@ -139,7 +139,58 @@ ROUTEN = [
      "marriages and divorces (totals and per century), families and children, records by kind. Counted by webtrees' "
      "own counting class and therefore as there: all records of the tree, also those the viewer may not see – the "
      "answer names no individual. Only when the chart “Statistics” is available to the user (`chart-disabled` "
-     "otherwise). The most common surnames come from `Individuals?surnames=1`.", [], None),
+     "otherwise). The most common surnames come from `Individuals?surnames=1`. From level 61 `part` returns the rest "
+     "of the page instead, in the three parts in which webtrees loads it: `individuals` (first and last birth and "
+     "death, lifespans, the oldest individuals, common given names), `families` (first and last marriage and divorce, "
+     "age at marriage, age of the parents, children) and `other` (events, media by type, records with sources, the "
+     "most common places). Privacy as on the page of webtrees: the whole tree is counted, a record the viewer may "
+     "not see is not named (`null`). Not part of it, because webtrees offers them only as finished HTML: length of "
+     "the marriages, age difference between spouses, families with the most grandchildren.",
+     [P("part", "`individuals`, `families` or `other` (level 61): this part of the page instead of the totals")], None),
+    ("get", "Search", True, 61, "visitor",
+     "The three searches of webtrees, done by its own search service in the tree of the route. `mode=general` "
+     "(default): the words of `q` (words in double quotes stay together) in individuals and families or in the kinds "
+     "named in `in`; every kind answers with a list in the form of its list route and `more` tells per kind whether "
+     "there were more than 1000. A record is found only through text the viewer may see. `mode=phonetic`: "
+     "individuals whose given name, surname or place sounds like `firstname`, `lastname`, `place` (Russell or "
+     "Daitch-Mokotoff). `mode=advanced`: individuals by the fields of the webtrees page “Advanced search” – "
+     "`fields[INDI:NAME:SURN]=…`, with `modifiers[…]` for names (`EXACT`, the default, `BEGINS`, `CONTAINS`, `SDX`) "
+     "and dates (`0`, the default, `1`, `2`, `5`, `10`, `20` years before and after); a place field takes the name "
+     "of the place. `mode=fields` lists these fields with label, kind (`name`, `date`, `place`, `text`) and whether "
+     "the webtrees form shows them from the start, and the modifiers with their labels – for a form of one's own. "
+     "Phonetic and advanced answer with `total`, `more` and `individuals` (individual summaries, sorted by name, at "
+     "most 1000). Searches by visitors are written to the search log of webtrees, as its own pages do. Errors: "
+     "`invalid-value` (unknown mode, kind, field or modifier), `too-many-results` (webtrees gives up on too many "
+     "hits).",
+     [P("mode", "`general` (default), `phonetic`, `advanced` or `fields`"),
+      P("q", "General: search words"),
+      P("in", "General: kinds, comma-separated – `individuals`, `families`, `sources`, `repositories`, `notes`, "
+              "`locations` (`_LOC` records); default `individuals,families`"),
+      P("firstname", "Phonetic: given name"), P("lastname", "Phonetic: surname"), P("place", "Phonetic: place"),
+      P("soundex", "Phonetic: `Russell` (default) or `DaitchM`"),
+      P("fields[…]", "Advanced: value per field, e.g. `fields[INDI:BIRT:DATE]=1850`"),
+      P("modifiers[…]", "Advanced: modifier per name or date field")], None),
+    ("get", "Submitters", True, 61, "visitor",
+     "All submitters (`SUBM` records) the viewer may see, like the webtrees list “Submitters”, sorted by name. webtrees "
+     "keeps submitters confidential by default (privacy of the tree, `SUBM`), then only managers see them.", [], None),
+    ("get", "Submitter", True, 61, "visitor",
+     "One submitter: name, address, phone, e-mail, web address, notes and the individuals and families that refer to "
+     "it – only those the viewer may see, at most 1000 each (`moreIndividuals`, `moreFamilies`).", [XREF], None),
+    ("get", "Stories", True, 61, "visitor",
+     "The texts of the webtrees module “Stories”. Without `xref` the list of the tree, as the module's own list: "
+     "`id`, `title`, `languages` and `person` (individual summary). With `xref` the stories of this individual, each "
+     "also with `body` – HTML as written by the manager, as shown in the tab “Stories”. Only stories of individuals "
+     "the viewer may see and, when a story is limited to languages, only in the language of the request. The tab and "
+     "the list are released separately in webtrees (module access for tabs and menus; by default for nobody): "
+     "`stories-disabled` where the module is not available to the user.",
+     [P("xref", "Individual; without it the list of the tree")], None),
+    ("get", "Reports", True, 61, "visitor",
+     "The reports webtrees offers this user in this tree, sorted by title, each with what it asks for – read from the "
+     "report's XML template as the webtrees page “Report setup” does, for a form of one's own. `inputs[]`: `name`, "
+     "`label`, `type` (`text`, `checkbox`, `select`), `lookup` (`INDI`, `FAM`, `SOUR`, `DATE` or empty: what a text "
+     "field expects), `default` and for a select the `options` with `value` and `label`. webtrees itself generates "
+     "the report: open `runUrl` with `vars[<name>]=…` for every input, `format` (one of `formats`) and `destination` "
+     "(one of `destinations`) in the user's session.", [], None),
     ("get", "Bookmarks", True, 11, "member", "The signed-in user's bookmarks in this tree. From level 30 they are webtrees' own favourites "
      "(table `favorite`, block “My favourites” on “My page”): `data` the user's, `treeFavorites` the tree's (set by managers), "
      "each person with `note`. Bookmarks from the old user setting (levels 11–29) are taken over once.", [], None),
@@ -405,6 +456,10 @@ PERSON = [
     ("*.restricted", 36, "With `access` (who may see the individual: `visitor`, `member`, `manager`): the life data of "
      "the individual that visitors would not see – for books to hand on."),
     F_SORTNAME, F_LIFESPAN, F_BIRTH_TAG, F_DEATH_TAG,
+    ("*.birth.place", 61, "`name`, `short`, `lat` and `lng`. From level 61 the coordinates are those at the event itself "
+     "(`3 MAP` below `2 PLAC`) when it has them, else those of webtrees' geographic data, else `null` – as the "
+     "webtrees pedigree map does; before, a summary knew only the geographic data. Likewise `death.place`, "
+     "`chr.place`, `buri.place` and the `marriage.place` of a family."),
 ]
 
 FELDER = {
@@ -415,6 +470,10 @@ FELDER = {
         ("access", 36, "Who may see the family."),
         F_PEDIGREE,
     ] + PERSON,
+    ("get", "Stories"): [
+        ("stories[].body", 61, "Only with `xref`: the text as HTML."),
+        ("stories[].languages", 61, "The languages the story is limited to (`de`, `en-GB` …); empty: every language."),
+    ],
     ("get", "Pedigree"): [
         ("ancestors[].siblings", 15, "With `siblings=1`: the ancestor's siblings from the same parent family (no "
          "half-siblings), as individual summaries."),
@@ -478,6 +537,39 @@ FELDER = {
         ("records.total", None, "Individuals, families, media objects, notes, repositories and sources together."),
         ("records.places", None, "All place levels of the tree, as webtrees counts them (“Offenbach, Hessen” counts "
          "two) – more than `Places?list=1` shows, which lists only places with events the viewer may see."),
+        ("part", 61, "With `part`: the part answered; the fields below it are those of this part only."),
+        ("events.firstBirth", 61, "`part=individuals`: the earliest dated birth – `year`, `date` (the year as webtrees "
+         "displays it), `tag`, `label` and the record as `person` or `family` (both `null` when the viewer may not see "
+         "it); `null` without such an event. `lastBirth`, `firstDeath`, `lastDeath` likewise, with `part=families` "
+         "`firstMarriage`, `lastMarriage`, `firstDivorce`, `lastDivorce`, with `part=other` `first` and `last` over "
+         "births, deaths, marriages and divorces including baptisms, burials and the like."),
+        ("events.divorcesByCentury", 61, "`part=families`: like `marriagesByCentury`."),
+        ("events.total", 61, "`part=other`: all dated entries of the tree, as “Total events” on the page."),
+        ("lifespan.average", 61, "`part=individuals`: average age at death for `all`, `males` and `females`, each with "
+         "`days`, `years` (rounded down) and `age` as webtrees words it (“67 years”)."),
+        ("lifespan.byCentury", 61, "Average age at death per century of death: `males`, `females` and `average` (the "
+         "mean of the two, as in the chart of webtrees), in years with one decimal."),
+        ("oldest", 61, "`part=individuals`: the ten `males` and `females` who lived longest, each with `person` "
+         "(individual summary), `days` and `age`."),
+        ("oldestLiving", 61, "The ten oldest living `males` and `females` – for members only, as in webtrees; `null` "
+         "for visitors. Living means: a birth date and no death, burial or cremation."),
+        ("names.commonGiven", 61, "`part=individuals`: the ten most common given names for `all`, `males` and "
+         "`females` with `name` and `count`; every given name of a person counts. `names.surnames` and "
+         "`names.givenNames`: how many different ones the tree has."),
+        ("marriageAge", 61, "`part=families`: `youngestMale`, `youngestFemale`, `oldestMale`, `oldestFemale` – age at "
+         "marriage with `days`, `years`, `age`, `person` and `family` (both `null` when the viewer may not see the "
+         "family); `byCentury` the average age per century of the marriage like `lifespan.byCentury`."),
+        ("parentAge", 61, "`part=families`: `youngestFather`, `youngestMother`, `oldestFather`, `oldestMother` – age at "
+         "the birth of a child with `days`, `years`, `age` and `person` (`null` when the viewer may not see them)."),
+        ("children.distribution", 61, "`part=families`: how many `families` have how many `children`. `byCentury`: "
+         "average number of children per century of the marriage. `largestFamilies`: up to ten families with "
+         "`family` (identifier, name, both spouses) and `children`. `siblingGaps`: the greatest age differences "
+         "between siblings with `family`, `older`, `younger` and `age`. Families the viewer may not see are left out."),
+        ("mediaByType", 61, "`part=other`: media files per type with `label` and `count`."),
+        ("withSources", 61, "`part=other`: how many `individuals` and `families` cite a source."),
+        ("places", 61, "`part=other`: the ten most common places of `births`, `deaths` and `marriages` and the ten most "
+         "common `countries` (top place level), each with `name`, `short` and `count` – counted over the whole tree, "
+         "as on the page of webtrees."),
     ],
     ("get", "Sources"): [
         ("sources[].repositories", 55, "All repositories of the source as `{xref, name, callNumber}`, only those the "
@@ -505,6 +597,11 @@ FELDER = {
          "there is neither."),
     ],
     ("get", "Individual"): [
+        ("historicEvents", 61, "The historic events webtrees mixes into the life of the individual – from its modules "
+         "“Historic events” (British monarchs, US presidents, Austrian history …) that the site has enabled, between "
+         "birth and death, sorted by date: `tag`, `label`, `value`, `type`, `date`, `place`, `note` and `source` (the "
+         "text of `2 SOUR`, often a Markdown link). In the language of the request; empty when no such module is "
+         "enabled or it has nothing in this language."),
         ("*.facts[].pending", 28, "`true`: a change waiting for approval, visible only to users whom webtrees shows "
          "pending changes, i.e. editors and moderators."),
         ("person.sex", 28, "The value the user sees in the facts, also while a change of sex is pending."),
@@ -539,7 +636,7 @@ FELDER = {
 
 FEHLER = sorted(set(re.findall(r"error\((\d+), '([a-z-]+)'\)", "".join(
     open(os.path.join(umgebung.MODUL, f)).read() for f in
-    ["Api4WebtreesModule.php", "src/ReadActions.php", "src/WriteActions.php", "src/AppPages.php", "src/MergeActions.php", "src/TaskActions.php", "src/MessageActions.php", "src/DeviceActions.php", "src/ExtractActions.php"]))),
+    ["Api4WebtreesModule.php", "src/ReadActions.php", "src/WriteActions.php", "src/AppPages.php", "src/MergeActions.php", "src/TaskActions.php", "src/MessageActions.php", "src/DeviceActions.php", "src/ExtractActions.php", "src/SearchActions.php", "src/SubmitterActions.php", "src/ReportActions.php"]))),
     key=lambda e: (e[0], e[1]))
 
 
@@ -641,6 +738,28 @@ def sammeln(u):
             beispiele.setdefault((methode, aktion), []).append(antwort.json)
 
     admin = u.sitzung("admin")
+    # Einsender, Geschichten und historische Ereignisse gibt es im Testbaum nicht von Haus aus.
+    baum_nr = umgebung.sql("SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum'")[0][0]
+    umgebung.sql("INSERT INTO wt_other (o_id, o_file, o_type, o_gedcom) VALUES ('X1', ?, 'SUBM', ?)", baum_nr,
+                 "0 @X1@ SUBM\n1 NAME Zacharias Einsender\n1 ADDR Hauptstr. 1\n1 PHON 069 123\n1 EMAIL z@example.org\n"
+                 "1 WWW https://example.org\n1 NOTE Hat den Baum 1999 eingesandt")
+    umgebung.sql("INSERT INTO wt_link (l_file, l_from, l_type, l_to) VALUES (?, 'I1', 'SUBM', 'X1'), (?, 'F1', 'SUBM', 'X1')", baum_nr, baum_nr)
+    for komponente in ("Tab", "Menu"):
+        umgebung.sql("INSERT INTO wt_module_privacy (module_name, gedcom_id, interface, access_level) VALUES ('stories', ?, ?, 2)",
+                     baum_nr, f"Fisharebest\\Webtrees\\Module\\Module{komponente}Interface")
+    for sprachen in ("", "de,en-GB"):
+        umgebung.sql("INSERT INTO wt_block (gedcom_id, xref, block_order, module_name) VALUES (?, 'I1', 0, 'stories')", baum_nr)
+        nr = umgebung.sql("SELECT MAX(block_id) FROM wt_block")[0][0]
+        for name, wert in (("title", "Theodors Reise"), ("story_body", "<p>Er ging 1820 nach Bieber.</p>"), ("languages", sprachen)):
+            umgebung.sql("INSERT INTO wt_block_setting (block_id, setting_name, setting_value) VALUES (?, ?, ?)", nr, name, wert)
+    umgebung.sql("INSERT INTO wt_module (module_name, status) VALUES ('austrian-history', 'enabled') "
+                 "ON CONFLICT (module_name) DO UPDATE SET status = 'enabled'")
+    for aktion, params in (("Submitters", {}), ("Submitter", {"xref": "X1"}), ("Stories", {}), ("Stories", {"xref": "I1"})):
+        merken("get", aktion, admin.get(aktion, "testbaum", **params))
+    # Die Statistik nennt einzelne Personen (juengster Vater ...): einmal vor dem Foto unten abfragen, sonst gilt deren
+    # thumb im Schema als immer gesetzt.
+    for teil in ("individuals", "families", "other"):
+        merken("get", "Statistics", admin.get("Statistics", "testbaum", part=teil))
     # Daten, damit jede Route etwas zu zeigen hat: Foto, Merkliste, Jahrestag heute, ausstehende Aenderung.
     heute = datetime.date.today()
     monat = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()[heute.month - 1]
@@ -813,7 +932,11 @@ def falkenrath_aufrufe():
     aufrufe += [("Calendar", b, {"view": "year", "year": j}) for j in (1850, 1900, 1950)]
     aufrufe += [("Calendar", b, {"view": "day", "year": 2026, "month": 6, "day": d}) for d in (1, 15)]
     aufrufe += [("Calendar", b, {"view": "month", "year": 2026, "month": 3, "of": "living", "sex": "F", "events": "BIRT MARR"})]
-    aufrufe += [("Statistics", b, {})]
+    aufrufe += [("Search", b, {"q": q, "in": "individuals,families,sources,repositories,notes,locations"})
+                for q in ("Falkenrath", "Bienenbüttel", "Kirchenbuch", "Pfarramt")]
+    aufrufe += [("Search", b, {"mode": "phonetic", "lastname": "Falkenrat"}), ("Search", b, {"mode": "fields"}),
+                ("Search", b, {"mode": "advanced", "fields[INDI:NAME:SURN]": "Falkenrath"})]
+    aufrufe += [("Statistics", b, {})] + [("Statistics", b, {"part": t}) for t in ("individuals", "families", "other")]
     aufrufe += [("Gedcom", b, {"xref": x}) for x in ("I1", "I100", "F1", "F50", "S1", "R1", "M1", "M21")]
     aufrufe += [("Sources", b, {}), ("Repositories", b, {}), ("MediaList", b, {}), ("MediaList", b, {"page": 2}),
                 ("Anniversaries", b, {"days": 60}), ("Places", b, {"list": 1}), ("Places", b, {"q": "Bie"}),

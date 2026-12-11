@@ -6,6 +6,43 @@ A field. Every fact now has `noteXrefs`, in the order of `notes`: the identifier
 at the event as a link (`2 NOTE @N1@`), else `null`. So far only a note at the record itself (`1 NOTE @N1@`) named it
 (`noteXref`); from an event a client could not link to `GET Note`.
 
+**Level 61 – the rest of the statistics page.**
+A parameter. `GET Statistics?part=individuals|families|other` returns what the totals of level 59 left out, in the
+three parts in which webtrees loads its page: first and last birth and death, lifespans (average and per century), the
+oldest individuals, the oldest living ones (members only, as in webtrees) and the most common given names; first and
+last marriage and divorce, youngest and oldest age at marriage and its average per century, youngest and oldest
+parents, children per family (distribution, per century, largest families, greatest age difference between siblings);
+events in total, media by type, records with sources and the most common places and countries. Counted as on the page
+of webtrees – the whole tree; a record the viewer may not see is not named. Not part of it: length of the marriages,
+age difference between spouses and families with the most grandchildren, which webtrees offers only as finished HTML.
+
+**Level 61 – the searches of webtrees.**
+A route. `GET Search` offers the three searches of webtrees, done by its own search service: `mode=general` finds the
+words of `q` in individuals and families and, named in `in`, in sources, repositories, notes and `_LOC` records;
+`mode=phonetic` finds individuals whose given name, surname or place sounds alike (Russell or Daitch-Mokotoff);
+`mode=advanced` searches by the fields of the page “Advanced search”, with the same modifiers for names and dates;
+`mode=fields` lists these fields and modifiers with their labels for a form of one's own. A record is found only
+through text the viewer may see. Searches by visitors go to the search log of webtrees, as from its own pages.
+`Individuals?q=` stays as it is.
+
+**Level 61 – submitters, stories, historic events.**
+Three routes and a field. `GET Submitters` lists the submitters (`SUBM`) the viewer may see, `GET Submitter?xref=` returns
+one with address, notes and the individuals and families that refer to it. `GET Stories` returns the texts of the
+webtrees module “Stories” – the list of the tree or, with `xref`, the stories of an individual with their text – where
+the module is available to the user (`stories-disabled` otherwise). `GET Individual` has `historicEvents`: the events
+that webtrees' “Historic events” modules mix into the life of the individual, when the site has enabled one.
+
+**Level 61 – the reports and what they ask for.**
+A route. `GET Reports` lists the reports webtrees offers the user in the tree, each with title, description and its
+inputs – name, label, type, what a text field expects (individual, family, source, date), default and the options of
+a select – read from the report's template as the page “Report setup” does. webtrees itself generates the report
+(`runUrl`); the route is for a form of one's own.
+
+**Level 61 – coordinates at the event in every summary.**
+`birth.place`, `death.place`, `chr.place`, `buri.place` of an individual summary and `marriage.place` of a family now
+carry the coordinates written at the event itself (`3 MAP`) when it has them, and only otherwise those of webtrees'
+geographic data – as the webtrees pedigree map does. Before, a summary knew only the geographic data.
+
 ## 1.41.0 – 2026-12-10
 Levels 54 to 60 in one release: seven new read routes, and two fixes for trees imported from Heredis. Everything is
 additive – existing answers keep their fields.

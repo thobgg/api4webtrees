@@ -111,6 +111,10 @@ def main(groessen):
                 ("Calendar", baum, {"view": "month", "year": 2026, "month": 6, "of": "living"}),
                 ("Calendar", baum, {"view": "year", "year": 1900}),
                 ("Statistics", baum, {}),   # Statistik (Stufe 59)
+                ("Search", baum, {"q": "Schmidt"}), ("Search", baum, {"mode": "phonetic", "lastname": "Schmidt"}),
+                ("Search", baum, {"mode": "advanced", "fields[INDI:NAME:SURN]": "Schmidt"}),   # Suche (Stufe 61)
+                ("Statistics", baum, {"part": "individuals"}), ("Statistics", baum, {"part": "families"}),
+                ("Statistics", baum, {"part": "other"}),   # Stufe 61
                 ("Places", baum, {"q": ""}),
                 ("Places", baum, {"list": 1}),
                 ("Place", baum, {"name": "Offenbach, Offenbach, Hessen, Deutschland"}),

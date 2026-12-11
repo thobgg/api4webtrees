@@ -60,6 +60,22 @@ def leseaufrufe(baum="testbaum"):
         aufrufe.append(("Individuals", baum, {"q": q}))
         aufrufe.append(("Individuals", baum, {"q": q, "scope": "all"}))
     aufrufe.append(("Individuals", baum, {"surnames": 1}))
+    alles = "individuals,families,sources,repositories,notes,locations"
+    for q in ["", LEBEND, KONFIDENZ, NAME_PRIVAT, BERUF, GEHEIMBAUM, "Offen", "Offenbach", "Kirchenbuch"]:
+        aufrufe.append(("Search", baum, {"q": q}))
+        aufrufe.append(("Search", baum, {"q": q, "in": alles}))
+    aufrufe.append(("Search", baum, {"mode": "fields"}))
+    for name in ["Offen", LEBEND, NAME_PRIVAT, GEHEIMBAUM]:
+        aufrufe.append(("Search", baum, {"mode": "phonetic", "lastname": name}))
+        aufrufe.append(("Search", baum, {"mode": "phonetic", "lastname": name, "soundex": "DaitchM"}))
+        aufrufe.append(("Search", baum, {"mode": "advanced", "fields[INDI:NAME:SURN]": name, "modifiers[INDI:NAME:SURN]": "CONTAINS"}))
+    for ort in ["Offenbach", "Markerlebendort", "Markerkonfidenzort"]:
+        aufrufe.append(("Search", baum, {"mode": "phonetic", "place": ort}))
+        aufrufe.append(("Search", baum, {"mode": "advanced", "fields[INDI:BIRT:PLAC]": ort}))
+    aufrufe.append(("Search", baum, {"mode": "advanced", "fields[INDI:OCCU]": BERUF}))
+    aufrufe.append(("Search", baum, {"mode": "advanced", "fields[INDI:BIRT:DATE]": "1990", "modifiers[INDI:BIRT:DATE]": "2"}))
+    aufrufe += [("Submitters", baum, {}), ("Stories", baum, {}), ("Reports", baum, {})]
+    aufrufe += [("Stories", baum, {"xref": x}) for x in personen]
     aufrufe.append(("Families", baum, {}))
     for name in ["Offen", "Markerlebend", "Markername", ""]:
         aufrufe.append(("Families", baum, {"surname": name}))
@@ -96,6 +112,9 @@ def leseaufrufe(baum="testbaum"):
         ("Calendar", baum, {"view": "year", "year": 1835}),
         ("Calendar", baum, {"view": "year", "year": 1990}),
         ("Statistics", baum, {}),
+        ("Statistics", baum, {"part": "individuals"}),
+        ("Statistics", baum, {"part": "families"}),
+        ("Statistics", baum, {"part": "other"}),
         ("Pending", baum, {}),
         ("Tags", baum, {"type": "INDI"}),
         ("Tags", baum, {"type": "FAM"}),
@@ -135,6 +154,10 @@ class Lecktest(unittest.TestCase):
                     # Ortsnamen schuetzt webtrees nicht (Ortsliste, Ortsvorschlaege: SearchService::searchPlaces) -
                     # die Route Places nutzt dieselbe Funktion, nur fuer Bearbeiter. Kein Leck des Moduls.
                     if aktion == "Places" and "q" in params and wort == KONFIDENZ:
+                        continue
+                    # Ebenso die haeufigsten Orte der Statistik: der Kern zaehlt dort den ganzen Baum und zeigt die
+                    # Namen jedem, der das Diagramm sieht (test_statistik_sonstiges vergleicht mit seiner Seite).
+                    if aktion == "Statistics" and params.get("part") == "other" and wort in (KONFIDENZ, LEBEND):
                         continue
                     self.assertNotIn(wort, text, f"LECK fuer {benutzer or 'Gast'}: {aktion} {b} {params} zeigt {wort}")
 
@@ -712,6 +735,375 @@ class StufeDreissig(unittest.TestCase):
         finally:
             umgebung.sql("UPDATE wt_module SET status = 'enabled' WHERE module_name = 'statistics_chart'")
         self.assertEqual(st, U.sitzung("admin").get("Statistics", "testbaum").json)
+
+    def _kernseite(self, s, teil):
+        """Der Reiter der Statistik-Seite des Kerns als Text (ohne HTML), fuer den Vergleich."""
+        import html
+        import re
+        a = s._senden(urllib.request.Request(s.url(f"/module/statistics_chart/{teil}/testbaum")))
+        self.assertEqual(200, a.status, a)
+        return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", a.text)))
+
+    def test_statistik_personen(self):
+        """Statistics?part=individuals (Stufe 61): Lebensalter, Aelteste, Vornamen - wie der Reiter Personen des Kerns."""
+        s = U.sitzung("admin")
+        st = s.get("Statistics", "testbaum", part="individuals").json
+        self.assertEqual("individuals", st["part"])
+        kern = self._kernseite(s, "Individuals")
+        leben = st["lifespan"]
+        self.assertTrue(leben["average"]["all"]["days"] > 0 and leben["average"]["males"]["days"] > 0, leben)
+        self.assertEqual(leben["average"]["all"]["years"], int(leben["average"]["all"]["days"] / 365.25))
+        for teil in ("all", "males", "females"):
+            self.assertIn(leben["average"][teil]["age"], kern, teil)
+        self.assertTrue(leben["byCentury"] and all(x["label"] and x["century"] for x in leben["byCentury"]), leben)
+        self.assertEqual(sorted(x["century"] for x in leben["byCentury"]), [x["century"] for x in leben["byCentury"]])
+        for geschlecht, buchstabe in (("males", "M"), ("females", "F")):
+            liste = st["oldest"][geschlecht]
+            self.assertTrue(liste, geschlecht)
+            self.assertEqual(sorted((x["days"] for x in liste), reverse=True), [x["days"] for x in liste])
+            self.assertTrue(all(x["person"]["sex"] == buchstabe for x in liste), liste)
+            for x in liste:
+                self.assertIn(x["age"], kern)
+                self.assertIn(x["person"]["name"], kern)
+        self.assertIn("I1", [x["person"]["xref"] for x in st["oldest"]["males"]], "Theodor 1800-1870")
+        # die aeltesten Lebenden: wie im Kern erst ab Mitglied
+        lebend = st["oldestLiving"]
+        self.assertIn("I3", [x["person"]["xref"] for x in lebend["males"]], "Lebhart, geboren 1990")
+        self.assertTrue(all(x["days"] > 0 and x["age"] for x in lebend["males"]), lebend)
+        gast = U.sitzung().get("Statistics", "testbaum", part="individuals").json
+        self.assertIsNone(gast["oldestLiving"])
+        self.assertEqual(st["lifespan"], gast["lifespan"])
+        self.assertEqual(st["names"], gast["names"])
+        # Namen
+        n = st["names"]
+        self.assertTrue(n["surnames"] >= 3 and n["givenNames"] >= 5, n)
+        alle = n["commonGiven"]["all"]
+        self.assertTrue(0 < len(alle) <= 10 and all(x["name"] and x["count"] >= 1 for x in alle), alle)
+        self.assertEqual(sorted((x["count"] for x in alle), reverse=True), [x["count"] for x in alle])
+        self.assertIn("Anna", [x["name"] for x in n["commonGiven"]["females"]])
+        self.assertNotIn("Anna", [x["name"] for x in n["commonGiven"]["males"]])
+        # erstes und letztes Ereignis
+        e = st["events"]
+        self.assertEqual(("BIRT", "DEAT"), (e["firstBirth"]["tag"], e["lastDeath"]["tag"]))
+        self.assertTrue(e["firstBirth"]["year"] <= 1800 <= e["lastBirth"]["year"], e)
+        self.assertTrue(e["firstBirth"]["date"] and e["firstBirth"]["label"], e)
+        self.assertIsNotNone(e["firstBirth"]["person"])
+        self.assertIsNone(e["firstBirth"]["family"])
+        self.assertEqual("I3", e["lastBirth"]["person"]["xref"], "Lebhart, geboren 1990")
+        # der Besucher sieht den Lebenden nicht: Jahr ja (wie im Kern), Person nein
+        self.assertEqual(e["lastBirth"]["year"], gast["events"]["lastBirth"]["year"])
+        self.assertIsNone(gast["events"]["lastBirth"]["person"])
+
+    def test_statistik_familien(self):
+        """Statistics?part=families (Stufe 61): Heiratsalter, Alter der Eltern, Kinder - wie der Reiter Familien des Kerns."""
+        s = U.sitzung("admin")
+        st = s.get("Statistics", "testbaum", part="families").json
+        kern = self._kernseite(s, "Families")
+        e = st["events"]
+        self.assertEqual("MARR", e["firstMarriage"]["tag"])
+        self.assertTrue(e["firstMarriage"]["year"] <= 1828 and e["lastMarriage"]["year"] >= 1855, e)
+        self.assertIsNotNone(e["firstMarriage"]["family"])
+        self.assertIsNone(e["firstMarriage"]["person"])
+        self.assertIsInstance(e["divorcesByCentury"], list)
+        h = st["marriageAge"]
+        for schluessel, buchstabe in (("youngestMale", "M"), ("oldestMale", "M"), ("youngestFemale", "F"), ("oldestFemale", "F")):
+            x = h[schluessel]
+            self.assertTrue(x["days"] > 0 and x["years"] == int(x["days"] / 365.25), x)
+            self.assertEqual(buchstabe, x["person"]["sex"], schluessel)
+            self.assertIn(x["person"]["xref"], (x["family"]["husband"] or {}).get("xref", "") + " " + (x["family"]["wife"] or {}).get("xref", ""))
+            self.assertIn(x["age"], kern, schluessel)       # das Alter, wie es der Kern auf der Seite nennt
+            self.assertIn(x["family"]["name"], kern, schluessel)
+        self.assertTrue(h["youngestMale"]["days"] <= h["oldestMale"]["days"], h)
+        self.assertTrue(h["byCentury"] and all(x["label"] and x["males"] >= 0 for x in h["byCentury"]), h)
+        el = st["parentAge"]
+        for schluessel, buchstabe in (("youngestFather", "M"), ("oldestFather", "M"), ("youngestMother", "F"), ("oldestMother", "F")):
+            x = el[schluessel]
+            self.assertTrue(x["days"] > 0, x)
+            self.assertEqual(buchstabe, x["person"]["sex"], schluessel)
+            self.assertIn(x["age"], kern, schluessel)
+            self.assertIn(x["person"]["name"], kern, schluessel)
+        self.assertTrue(el["youngestFather"]["days"] <= el["oldestFather"]["days"], el)
+        k = st["children"]
+        baum = umgebung.sql("SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum'")[0][0]
+        self.assertEqual(umgebung.sql("SELECT COUNT(*) FROM wt_families WHERE f_file = ?", baum)[0][0],
+                         sum(x["families"] for x in k["distribution"]))
+        self.assertEqual(sorted(x["children"] for x in k["distribution"]), [x["children"] for x in k["distribution"]])
+        self.assertTrue(k["byCentury"] and all(x["label"] for x in k["byCentury"]), k)
+        self.assertTrue(k["largestFamilies"], k)
+        self.assertEqual(sorted((x["children"] for x in k["largestFamilies"]), reverse=True), [x["children"] for x in k["largestFamilies"]])
+        self.assertTrue(all(x["family"]["xref"] for x in k["largestFamilies"]))
+        self.assertTrue(k["siblingGaps"], "I4 1830 und I5 1835 in F1")
+        luecke = next(x for x in k["siblingGaps"] if x["family"]["xref"] == "F1")
+        self.assertEqual(("I4", "I5"), (luecke["older"]["xref"], luecke["younger"]["xref"]))
+        self.assertIn(luecke["age"], kern)
+        # Besucher: F2 hat ein lebendes Kind - was der Besucher nicht sehen darf, wird nicht genannt
+        gast = U.sitzung().get("Statistics", "testbaum", part="families").json
+        self.assertEqual(st["marriageAge"]["byCentury"], gast["marriageAge"]["byCentury"])
+        self.assertEqual(st["children"]["distribution"], gast["children"]["distribution"])
+
+    def test_statistik_sonstiges(self):
+        """Statistics?part=other (Stufe 61): Ereignisse, Medien, Quellen, Orte - wie der Reiter Sonstiges des Kerns."""
+        s = U.sitzung("admin")
+        st = s.get("Statistics", "testbaum", part="other").json
+        kern = self._kernseite(s, "Other")
+        e = st["events"]
+        self.assertTrue(e["total"] >= 10, e)
+        self.assertTrue(e["first"]["year"] <= 1800 and e["last"]["year"] >= 1990, e)
+        self.assertTrue(e["first"]["label"] and e["first"]["tag"], e)
+        self.assertIn(e["first"]["label"], kern)
+        self.assertIsInstance(st["mediaByType"], list)
+        self.assertTrue(all(x["label"] and x["count"] > 0 for x in st["mediaByType"]), st["mediaByType"])
+        q = st["withSources"]
+        self.assertTrue(q["individuals"] >= 1 and q["families"] >= 0, q)
+        o = st["places"]
+        self.assertTrue(o["births"] and o["countries"], o)
+        for liste in o.values():
+            self.assertTrue(len(liste) <= 10)
+            self.assertEqual(sorted((x["count"] for x in liste), reverse=True), [x["count"] for x in liste])
+            for x in liste:
+                self.assertTrue(x["name"] and x["short"] and x["count"] > 0, x)
+                self.assertIn(x["short"], kern)
+        # Besucher: dieselben Zahlen und Orte wie auf der Seite des Kerns, die ebenfalls den ganzen Baum zaehlt
+        g = U.sitzung()
+        gast = g.get("Statistics", "testbaum", part="other").json
+        self.assertEqual(st["places"], gast["places"])
+        kern_gast = self._kernseite(g, "Other")
+        for liste in gast["places"].values():
+            for x in liste:
+                self.assertIn(x["short"], kern_gast)
+        # unbekannter Teil
+        self.assertEqual("invalid-value", s.get("Statistics", "testbaum", part="alles").json["error"])
+
+    def test_koordinaten_am_ereignis_in_der_kurzform(self):
+        """Stufe 61: steht 3 MAP am Geburtsereignis, traegt auch die Kurzform diese Koordinaten (Karte der Vorfahren)."""
+        s = U.sitzung("admin")
+        a = s.post("Fact", "testbaum", {"gedcom": "1 BIRT\n2 DATE 1850\n2 PLAC Kartendorf\n3 MAP\n4 LATI N12.5\n4 LONG E34.25"}, xref="I21")
+        self.assertEqual(True, a.json["ok"], a)
+        try:
+            ort = s.get("Pedigree", "testbaum", xref="I21", generations=1).json["ancestors"][0]["person"]["birth"]["place"]
+            self.assertEqual(("Kartendorf", 12.5, 34.25), (ort["name"], ort["lat"], ort["lng"]))
+        finally:
+            fakt = next(f for f in s.get("Individual", "testbaum", xref="I21").json["facts"] if f["tag"] == "BIRT")
+            self.assertEqual(True, s.post("DeleteFact", "testbaum", {"factId": fakt["id"]}, xref="I21").json["ok"])
+
+    def test_suche_allgemein(self):
+        """Search (Stufe 61), allgemeine Suche: Personen und Familien, auf Wunsch Quellen, Archive, Notizen, Orte."""
+        s = U.sitzung("admin")
+        a = s.get("Search", "testbaum", q="Offen").json
+        self.assertEqual(("general", "Offen", ["individuals", "families"]), (a["mode"], a["query"], a["in"]))
+        self.assertTrue({"I1", "I2", "I4"} <= {p["xref"] for p in a["individuals"]}, a["individuals"])
+        self.assertIn("F1", [f["xref"] for f in a["families"]])
+        f1 = next(f for f in a["families"] if f["xref"] == "F1")
+        self.assertEqual(("I1", "I2"), (f1["husband"]["xref"], f1["wife"]["xref"]))
+        self.assertEqual({"individuals": False, "families": False}, a["more"])
+        self.assertNotIn("sources", a)
+        q = s.get("Search", "testbaum", q="Kirchenbuch", **{"in": "sources,repositories,notes,locations"}).json
+        self.assertEqual(["S1"], [x["xref"] for x in q["sources"]])
+        self.assertEqual("Kirchenbuch Offenbach", q["sources"][0]["title"])
+        self.assertNotIn("individuals", q)
+        # Worte in Anfuehrungszeichen bleiben zusammen
+        self.assertEqual(["S1"], [x["xref"] for x in s.get("Search", "testbaum", q='"Kirchenbuch Offenbach"', **{"in": "sources"}).json["sources"]])
+        self.assertEqual([], s.get("Search", "testbaum", q='"Offenbach Kirchenbuch"', **{"in": "sources"}).json["sources"])
+        # Orts-Datensaetze (_LOC)
+        orte = s.get("Search", "testbaum", q="Offenbach", **{"in": "locations"}).json["locations"]
+        self.assertTrue(orte and all(o["xref"].startswith("L") and o["name"] for o in orte), orte)
+        # ohne Suchwort: leer; unbekannte Art: Fehler
+        leer = s.get("Search", "testbaum", q="").json
+        self.assertEqual(([], []), (leer["individuals"], leer["families"]))
+        self.assertEqual("invalid-value", s.get("Search", "testbaum", q="Offen", **{"in": "alles"}).json["error"])
+        self.assertEqual("invalid-value", s.get("Search", "testbaum", mode="genau").json["error"])
+        # Besucher: die vertrauliche Quelle S2 und der Lebende I3 werden nicht gefunden
+        g = U.sitzung()
+        self.assertEqual([], g.get("Search", "testbaum", q=KONFIDENZ, **{"in": "individuals,families,sources,notes"}).json["sources"])
+        self.assertEqual(["S2"], [x["xref"] for x in s.get("Search", "testbaum", q=KONFIDENZ, **{"in": "sources"}).json["sources"]])
+        self.assertEqual([], g.get("Search", "testbaum", q=LEBEND).json["individuals"])
+        self.assertEqual(["I3"], [p["xref"] for p in s.get("Search", "testbaum", q=LEBEND).json["individuals"]])
+        # ... und stehen fuer Besucher im Suchprotokoll des Kerns
+        self.assertTrue(umgebung.sql("SELECT COUNT(*) FROM wt_log WHERE log_type = 'search' AND log_message LIKE ?", "General: " + LEBEND + "%")[0][0] >= 1)
+
+    def test_suche_phonetisch(self):
+        """Search?mode=phonetic (Stufe 61): Vorname, Familienname, Ort nach Russell oder Daitch-Mokotoff."""
+        s = U.sitzung("admin")
+        a = s.get("Search", "testbaum", mode="phonetic", lastname="Ofen").json
+        self.assertEqual(("phonetic", "Russell"), (a["mode"], a["soundex"]))
+        self.assertTrue({"I1", "I2", "I4"} <= {p["xref"] for p in a["individuals"]}, a)
+        self.assertEqual((len(a["individuals"]), False), (a["total"], a["more"]))
+        self.assertEqual(sorted(p["sortName"] for p in a["individuals"]), [p["sortName"] for p in a["individuals"]])
+        d = s.get("Search", "testbaum", mode="phonetic", lastname="Ofen", firstname="Theodor", soundex="DaitchM").json
+        self.assertEqual(["I1"], [p["xref"] for p in d["individuals"]])
+        self.assertEqual([], s.get("Search", "testbaum", mode="phonetic", lastname="Zzyzx").json["individuals"])
+        self.assertEqual([], s.get("Search", "testbaum", mode="phonetic").json["individuals"])
+        self.assertEqual("invalid-value", s.get("Search", "testbaum", mode="phonetic", lastname="Ofen", soundex="Koeln").json["error"])
+        # Besucher: der Lebende fehlt
+        # (ueber den Ort: der Namensindex des Testbaums kennt den Lebenden nicht, er wurde ohne Anmeldung eingespielt)
+        self.assertIn("I3", [p["xref"] for p in s.get("Search", "testbaum", mode="phonetic", place="Markerlebendort").json["individuals"]])
+        self.assertEqual([], U.sitzung().get("Search", "testbaum", mode="phonetic", place="Markerlebendort").json["individuals"])
+
+    def test_suche_erweitert(self):
+        """Search?mode=advanced (Stufe 61): Felder und Zusaetze wie die Seite des Kerns; mode=fields nennt die Felder."""
+        s = U.sitzung("admin")
+        suche = lambda sitzung=s, **p: sitzung.get("Search", "testbaum", mode="advanced", **p).json  # noqa: E731
+        xrefs = lambda antwort: [p["xref"] for p in antwort["individuals"]]  # noqa: E731
+        self.assertTrue({"I1", "I2", "I4"} <= set(xrefs(suche(**{"fields[INDI:NAME:SURN]": "Offen"}))))
+        self.assertEqual([], xrefs(suche(**{"fields[INDI:NAME:SURN]": "Off"})), "ohne Zusatz: genau")
+        self.assertTrue({"I1", "I2", "I4"} <= set(xrefs(suche(**{"fields[INDI:NAME:SURN]": "Off", "modifiers[INDI:NAME:SURN]": "BEGINS"}))))
+        self.assertEqual(["I1"], xrefs(suche(**{"fields[INDI:NAME:SURN]": "Offen", "fields[INDI:NAME:GIVN]": "Theo", "modifiers[INDI:NAME:GIVN]": "BEGINS"})))
+        # Datum: genau oder mit Jahren davor und danach (I1 geboren 1 MAR 1800)
+        self.assertNotIn("I1", xrefs(suche(**{"fields[INDI:BIRT:DATE]": "1802"})))
+        self.assertIn("I1", xrefs(suche(**{"fields[INDI:BIRT:DATE]": "1802", "modifiers[INDI:BIRT:DATE]": "2"})))
+        # Ort: der Name, nicht die Nummer der Ortstabelle
+        geburtsort = s.get("Individual", "testbaum", xref="I1").json["person"]["birth"]["place"]["name"]
+        am_ort = suche(**{"fields[INDI:BIRT:PLAC]": geburtsort})
+        self.assertIn("I1", xrefs(am_ort), geburtsort)
+        self.assertEqual(am_ort["total"], len(am_ort["individuals"]))
+        self.assertEqual([], xrefs(suche(**{"fields[INDI:BIRT:PLAC]": "Gibtesnicht"})))
+        # Vater
+        self.assertTrue({"I4", "I5"} <= set(xrefs(suche(**{"fields[FATHER:NAME:GIVN]": "Theodor"}))))
+        # leer und falsch
+        self.assertEqual([], xrefs(suche()))
+        self.assertEqual("invalid-value", suche(**{"fields[INDI:GIBTESNICHT]": "x"})["error"])
+        self.assertEqual("invalid-value", suche(**{"fields[INDI:NAME:SURN]": "Offen", "modifiers[INDI:NAME:SURN]": "UNGEFAEHR"})["error"])
+        self.assertEqual("invalid-value", suche(**{"fields[INDI:BIRT:DATE]": "1800", "modifiers[INDI:BIRT:DATE]": "3"})["error"])
+        # Besucher: der Lebende fehlt, der Beruf mit Sperrvermerk findet niemanden
+        gast = U.sitzung()
+        self.assertEqual(["I3"], xrefs(suche(**{"fields[INDI:BIRT:DATE]": "1990", "modifiers[INDI:BIRT:DATE]": "1"})))
+        self.assertEqual([], xrefs(suche(gast, **{"fields[INDI:BIRT:DATE]": "1990", "modifiers[INDI:BIRT:DATE]": "1"})))
+        self.assertEqual(["I1"], xrefs(suche(**{"fields[INDI:OCCU]": BERUF})))
+        self.assertEqual([], xrefs(suche(gast, **{"fields[INDI:OCCU]": BERUF})))
+        # die Felder fuer das Formular
+        f = s.get("Search", "testbaum", mode="fields").json
+        felder = {x["name"]: x for x in f["fields"]}
+        self.assertEqual((True, "name"), (felder["INDI:NAME:SURN"]["default"], felder["INDI:NAME:SURN"]["kind"]))
+        self.assertEqual((False, "text"), (felder["INDI:OCCU"]["default"], felder["INDI:OCCU"]["kind"]))
+        self.assertEqual(("date", "place"), (felder["INDI:BIRT:DATE"]["kind"], felder["FAM:MARR:PLAC"]["kind"]))
+        self.assertTrue(len(felder) > 60 and all(x["label"] for x in f["fields"]), len(felder))
+        self.assertEqual(["EXACT", "BEGINS", "CONTAINS", "SDX"], [x["value"] for x in f["nameModifiers"]])
+        self.assertEqual(["0", "1", "2", "5", "10", "20"], [x["value"] for x in f["dateModifiers"]])
+
+    def test_einsender(self):
+        """Submitters und Submitter (Stufe 61): die Liste Einsender des Kerns und der einzelne Datensatz."""
+        s = U.sitzung("admin")
+        baum = umgebung.sql("SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum'")[0][0]
+        self.assertEqual({"total": 0, "submitters": []}, s.get("Submitters", "testbaum").json)
+        ged = ("0 @X1@ SUBM\n1 NAME Zacharias Einsender\n1 ADDR Hauptstr. 1\n2 CONT 63065 Offenbach\n1 PHON 069 123\n"
+               "1 EMAIL z@example.org\n1 WWW https://example.org\n1 NOTE Hat den Baum 1999 eingesandt")
+        umgebung.sql("INSERT INTO wt_other (o_id, o_file, o_type, o_gedcom) VALUES ('X1', ?, 'SUBM', ?)", baum, ged)
+        umgebung.sql("INSERT INTO wt_other (o_id, o_file, o_type, o_gedcom) VALUES ('X2', ?, 'SUBM', ?)", baum, "0 @X2@ SUBM\n1 NAME Anton Erster")
+        umgebung.sql("INSERT INTO wt_link (l_file, l_from, l_type, l_to) VALUES (?, 'I1', 'SUBM', 'X1'), (?, 'I3', 'SUBM', 'X1'), (?, 'F1', 'SUBM', 'X1')", baum, baum, baum)
+        try:
+            liste = s.get("Submitters", "testbaum").json
+            self.assertEqual((2, ["X2", "X1"]), (liste["total"], [x["xref"] for x in liste["submitters"]]), "nach Namen sortiert")
+            self.assertEqual(("Zacharias Einsender", "Hauptstr. 1\n63065 Offenbach"), (liste["submitters"][1]["name"], liste["submitters"][1]["address"]))
+            x = s.get("Submitter", "testbaum", xref="X1").json
+            self.assertEqual(("Zacharias Einsender", "069 123", "z@example.org", "https://example.org", ["Hat den Baum 1999 eingesandt"]),
+                             (x["name"], x["phone"], x["email"], x["www"], x["notes"]))
+            self.assertEqual(["I1", "I3"], sorted(p["xref"] for p in x["individuals"]))
+            self.assertEqual((["F1"], 0, 0), ([f["xref"] for f in x["families"]], x["moreIndividuals"], x["moreFamilies"]))
+            # Einsender haelt webtrees von Haus aus vertraulich (Datenschutz des Baums, SUBM): nur Verwalter sehen sie
+            for benutzer in (None, "mitglied"):
+                self.assertEqual("private", U.sitzung(benutzer).get("Submitter", "testbaum", xref="X1").json["error"])
+                self.assertEqual(0, U.sitzung(benutzer).get("Submitters", "testbaum").json["total"])
+            self.assertEqual(2, U.sitzung("verwalter").get("Submitters", "testbaum").json["total"])
+            self.assertEqual("not-found", s.get("Submitter", "testbaum", xref="X99").json["error"])
+        finally:
+            umgebung.sql("DELETE FROM wt_link WHERE l_file = ? AND l_to = 'X1'", baum)
+            umgebung.sql("DELETE FROM wt_other WHERE o_file = ? AND o_id IN ('X1', 'X2')", baum)
+
+    def test_geschichten(self):
+        """Stories (Stufe 61): die Texte des Moduls Geschichten, als Liste und je Person, nach Freigabe des Moduls."""
+        s = U.sitzung("admin")
+        baum = umgebung.sql("SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum'")[0][0]
+        # das Modul ist in webtrees von Haus aus fuer niemanden freigegeben
+        self.assertEqual("stories-disabled", s.get("Stories", "testbaum").json["error"])
+        self.assertEqual("stories-disabled", s.get("Stories", "testbaum", xref="I1").json["error"])
+        for komponente in ("Fisharebest\\Webtrees\\Module\\ModuleTabInterface", "Fisharebest\\Webtrees\\Module\\ModuleMenuInterface"):
+            umgebung.sql("INSERT INTO wt_module_privacy (module_name, gedcom_id, interface, access_level) VALUES ('stories', ?, ?, 2)", baum, komponente)
+        self.assertEqual({"total": 0, "stories": []}, s.get("Stories", "testbaum").json)
+        nummern = []
+        for xref, titel, text, sprachen in (("I1", "Theodors Reise", "<p>Er ging 1820 nach <b>Bieber</b>.</p>", ""),
+                                            ("I1", "Only English", "<p>English text</p>", "en-GB,en-US"),
+                                            ("I3", "Lebharts Geschichte", "<p>Markerlebend-Geschichte</p>", "de")):
+            umgebung.sql("INSERT INTO wt_block (gedcom_id, xref, block_order, module_name) VALUES (?, ?, 0, 'stories')", baum, xref)
+            nr = umgebung.sql("SELECT MAX(block_id) FROM wt_block")[0][0]
+            nummern.append(nr)
+            for name, wert in (("title", titel), ("story_body", text), ("languages", sprachen)):
+                umgebung.sql("INSERT INTO wt_block_setting (block_id, setting_name, setting_value) VALUES (?, ?, ?)", nr, name, wert)
+        try:
+            liste = s.get("Stories", "testbaum").json
+            self.assertEqual([("Theodors Reise", "I1"), ("Lebharts Geschichte", "I3")], [(g["title"], g["person"]["xref"]) for g in liste["stories"]],
+                             "die englische Geschichte gehoert nicht zur Sprache der Anfrage")
+            self.assertNotIn("body", liste["stories"][0])
+            eine = s.get("Stories", "testbaum", xref="I1").json
+            self.assertEqual((1, "Theodors Reise", "<p>Er ging 1820 nach <b>Bieber</b>.</p>", []),
+                             (eine["total"], eine["stories"][0]["title"], eine["stories"][0]["body"], eine["stories"][0]["languages"]))
+            self.assertEqual(nummern[0], eine["stories"][0]["id"])
+            self.assertEqual([], s.get("Stories", "testbaum", xref="I2").json["stories"])
+            # Besucher: die Geschichte des Lebenden bleibt verborgen
+            g = U.sitzung()
+            self.assertEqual(["Theodors Reise"], [x["title"] for x in g.get("Stories", "testbaum").json["stories"]])
+            self.assertEqual(["Theodors Reise"], [x["title"] for x in g.get("Stories", "testbaum", xref="I1").json["stories"]])
+            self.assertEqual("private", g.get("Stories", "testbaum", xref="I3").json["error"])
+        finally:
+            umgebung.sql("DELETE FROM wt_module_privacy WHERE module_name = 'stories' AND gedcom_id = ?", baum)
+            for nr in nummern:
+                umgebung.sql("DELETE FROM wt_block_setting WHERE block_id = ?", nr)
+                umgebung.sql("DELETE FROM wt_block WHERE block_id = ?", nr)
+
+    def test_historische_ereignisse(self):
+        """Individual.historicEvents (Stufe 61): was die Module Historische Ereignisse in den Lebenslauf mischen."""
+        s = U.sitzung("admin")
+        self.assertEqual([], s.get("Individual", "testbaum", xref="I1").json["historicEvents"])
+        umgebung.sql("INSERT INTO wt_module (module_name, status) VALUES ('austrian-history', 'enabled') "
+                     "ON CONFLICT (module_name) DO UPDATE SET status = 'enabled'")
+        try:
+            e = s.get("Individual", "testbaum", xref="I1").json["historicEvents"]   # Theodor, 1800-1870
+            self.assertTrue(e, "Kaisertum 1804, Wiener Kongress 1814, Revolution 1848")
+            jahre = [x["date"]["year"] for x in e]
+            self.assertEqual(sorted(jahre), jahre)
+            self.assertTrue(all(1800 <= j <= 1870 for j in jahre), jahre)
+            kongress = next(x for x in e if x["date"]["year"] == 1814)
+            self.assertEqual(("EVEN", "Beginn des Wiener Kongresses", "Österreichische Geschichte"), (kongress["tag"], kongress["value"], kongress["type"]))
+            self.assertTrue(kongress["label"] and kongress["source"], kongress)
+            # eine Person, die der Besucher nicht sehen darf, bekommt auch keine historischen Ereignisse
+            self.assertNotIn("historicEvents", U.sitzung().get("Individual", "testbaum", xref="I3").json)
+        finally:
+            umgebung.sql("UPDATE wt_module SET status = 'disabled' WHERE module_name = 'austrian-history'")
+
+    def test_berichte(self):
+        """Reports (Stufe 61): die freigegebenen Berichte mit ihren Eingaben, wie die Seite Bericht einrichten."""
+        s = U.sitzung("admin")
+        a = s.get("Reports", "testbaum").json
+        berichte = {b["name"]: b for b in a["reports"]}
+        self.assertEqual(a["total"], len(a["reports"]))
+        self.assertEqual((["PDF", "HTML"], ["view", "download"]), (a["formats"], a["destinations"]))
+        self.assertTrue({"ahnentafel_report", "pedigree_report", "family_group_report", "individual_report"} <= set(berichte), sorted(berichte))
+        self.assertEqual("Änderungen", a["reports"][0]["title"], "nach Titel sortiert, mit den Sprachregeln von webtrees")
+        ahnen = berichte["ahnentafel_report"]
+        self.assertTrue(ahnen["title"] and ahnen["description"] and "report-run" in ahnen["runUrl"] and "ahnentafel_report" in ahnen["runUrl"], ahnen)
+        eingaben = {e["name"]: e for e in ahnen["inputs"]}
+        self.assertEqual(("INDI", "text"), (eingaben["pid"]["lookup"], eingaben["pid"]["type"]))
+        self.assertTrue(all(e["name"] and e["label"] for e in ahnen["inputs"]), ahnen["inputs"])
+        auswahl = [e for e in ahnen["inputs"] if e["type"] == "select"]
+        self.assertTrue(auswahl and all(e["options"] and all(o["value"] != "" and o["label"] for o in e["options"]) for e in auswahl), auswahl)
+        self.assertTrue(any(e["type"] == "checkbox" for b in a["reports"] for e in b["inputs"]))
+        # die Eingaben stehen so auf der Seite des Kerns
+        seite = s._senden(urllib.request.Request(s.url("/tree/testbaum/report/ahnentafel_report"))).text
+        for e in ahnen["inputs"]:
+            self.assertIn(f'vars[{e["name"]}]', seite)
+        # der Kern erzeugt den Bericht aus genau diesen Eingaben
+        werte = {f'vars[{e["name"]}]': "I1" if e["lookup"] == "INDI" else (e["default"] or (e["options"][0]["value"] if e["options"] else "")) for e in ahnen["inputs"]}
+        lauf = s._senden(urllib.request.Request(s.url("/tree/testbaum/report-run/ahnentafel_report", format="HTML", destination="view", **werte)))
+        self.assertEqual(200, lauf.status, lauf)
+        self.assertIn("Theodor", lauf.text)
+        # Besucher: der Aenderungsbericht ist in webtrees Mitgliedern vorbehalten
+        gast = {b["name"] for b in U.sitzung().get("Reports", "testbaum").json["reports"]}
+        self.assertTrue(gast < set(berichte) and "change_report" not in gast and "change_report" in berichte, gast)
+        # ein abgeschalteter Bericht fehlt
+        umgebung.sql("UPDATE wt_module SET status = 'disabled' WHERE module_name = 'cemetery_report'")
+        try:
+            self.assertNotIn("cemetery_report", [b["name"] for b in s.get("Reports", "testbaum").json["reports"]])
+        finally:
+            umgebung.sql("UPDATE wt_module SET status = 'enabled' WHERE module_name = 'cemetery_report'")
 
     def test_name_ohne_leerzeichen_vor_dem_familiennamen(self):
         """Heredis schreibt "Benoit Joseph/PRUVOST/": die Ausgabe ergaenzt das Leerzeichen, die Daten bleiben."""

@@ -157,6 +157,18 @@ final class Compat
     }
 
     /**
+     * Geschlecht oder "alle" fuer die Zaehlklasse StatisticsData: 2.2 nimmt den Buchstaben und 'ALL', 2.3 das Enum und null.
+     */
+    public static function sexOrAll(string $sex): string|BackedEnum|null
+    {
+        if ($sex === 'ALL') {
+            return enum_exists(self::SEX) ? null : 'ALL';
+        }
+
+        return self::sexArgument($sex);
+    }
+
+    /**
      * Kalenderkennung eines Datums, wie sie im GEDCOM steht ("@#DGREGORIAN@", "@#DJULIAN@", ...).
      */
     public static function calendarEscape(AbstractCalendarDate $date): string
