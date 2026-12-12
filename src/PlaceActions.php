@@ -134,6 +134,13 @@ trait PlaceActions
         [$lat, $lng, $source] = $this->placeCoordinates($here, $location, $context);
 
         $children = $this->childLocations($children, $seen, $here['name'], $location, $context);
+
+        // Ab Stufe 64: die Zahlen samt allen Orten darunter - ein Land oder Kreis hat oft selbst kein Ereignis.
+        $below = $this->eventsBelow($tree, $ids, mb_strtolower($here['name']));
+        foreach ($children as &$child) {
+            $child['eventsBelow'] = $below['children'][mb_strtolower(explode(', ', $child['name'])[0])] ?? 0;
+        }
+        unset($child);
         $lists    = $this->placeRecordsJson($here['facts']);
         $levels   = explode(', ', $here['name']);
 
@@ -148,6 +155,8 @@ trait PlaceActions
             'events'          => $here['events'],
             'unlinked'        => max(0, $here['events'] - array_sum($here['locs'])),
             'eventCounts'     => $this->eventCounts($here['facts']),
+            'eventsBelow'     => $below['events'],
+            'eventCountsBelow' => $below['counts'],
             'lat'             => $lat,
             'lng'             => $lng,
             'coordSource'     => $source,
@@ -290,6 +299,59 @@ trait PlaceActions
             'moreIndividuals' => max(0, count($individuals) - self::LINKED_RECORDS_LIMIT),
             'moreFamilies'    => max(0, count($families) - self::LINKED_RECORDS_LIMIT),
         ];
+    }
+
+    /**
+     * Sichtbare Ereignisse an diesem Ort und an allen Orten darunter (jede Ebene): Gesamtzahl, Aufteilung wie
+     * eventCounts() und je direktem Unterort (Blattname in Kleinbuchstaben) dessen Zahl samt seinen Unterorten.
+     * webtrees verknuepft einen Datensatz mit jeder Ebene seines Orts - geladen wird also, was am Ort oder darunter liegt.
+     *
+     * @param list<int> $placeIds
+     *
+     * @return array{events:int,counts:array{birth:int,marriage:int,death:int,other:int},children:array<string,int>}
+     */
+    private function eventsBelow(Tree $tree, array $placeIds, string $key): array
+    {
+        $result = ['events' => 0, 'counts' => ['birth' => 0, 'marriage' => 0, 'death' => 0, 'other' => 0], 'children' => []];
+        $suffix = ', ' . $key;
+
+        foreach ($this->recordsAtPlaces($tree, $placeIds) as $record) {
+            if (!$record->canShow()) {
+                continue;
+            }
+
+            if ($this->exactPath($record)) {
+                // Ereignisse mit eigener Sperre: ueber facts() und canShow(), wie placeUsage()
+                $found = [];
+                foreach ($record->facts() as $fact) {
+                    if ($fact->canShow() && $fact->place()->gedcomName() !== '') {
+                        $found[] = [explode(':', $fact->tag())[1] ?? $fact->tag(), $fact->place()->gedcomName()];
+                    }
+                }
+            } else {
+                preg_match_all('/\n1 (\S+)[^\n]*(?:\n(?:2 (?!PLAC )|[3-9] )[^\n]*)*\n2 PLAC ([^\n]*)/', $record->gedcom(), $matches, PREG_SET_ORDER);
+                $found = array_map(fn (array $m): array => [$m[1], $this->placeName($m[2])], $matches);
+            }
+
+            foreach ($found as [$tag, $place]) {
+                $name = mb_strtolower($place);
+
+                if ($name !== $key && !str_ends_with($name, $suffix)) {
+                    continue;
+                }
+
+                $result['events']++;
+                $result['counts'][match ($tag) { 'BIRT' => 'birth', 'MARR' => 'marriage', 'DEAT' => 'death', default => 'other' }]++;
+
+                if ($name !== $key) {
+                    $levels = explode(', ', mb_substr($name, 0, mb_strlen($name) - mb_strlen($suffix)));
+                    $leaf   = $levels[count($levels) - 1];
+                    $result['children'][$leaf] = ($result['children'][$leaf] ?? 0) + 1;
+                }
+            }
+        }
+
+        return $result;
     }
 
     /**

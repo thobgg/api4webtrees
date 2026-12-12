@@ -1421,6 +1421,10 @@ trait ReadActions
                 'n'          => $n,
                 'person'     => $this->personSummary($individual),
                 'hasParents' => $family instanceof Family && ($family->husband() instanceof Individual || $family->wife() instanceof Individual),
+                // Ab Stufe 64: die Heirat der Eltern (des Paars 2n und 2n+1), wie families[].marriage bei den Nachkommen
+                'parentsMarriage' => $family instanceof Family && $family->canShow()
+                    ? $this->eventJson($family->getMarriageDate(), $family->getMarriagePlace(), '', false, $this->eventCoordinates($family, Gedcom::MARRIAGE_EVENTS, $family->getMarriagePlace()))
+                    : null,
             ];
 
             if ($with_siblings) {

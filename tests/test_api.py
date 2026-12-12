@@ -317,6 +317,37 @@ class Orte(unittest.TestCase):
         gast = [o["name"] for o in U.sitzung().get("Places", "testbaum", list=1).json["places"]]
         self.assertEqual(["Bieber, Offenbach", "Hof Nr. 1, Offenbach", "Hof Nr. 2, Offenbach", "Offenbach"], gast, "Orte verborgener Personen fehlen (F2 hat ein lebendes Kind)")
 
+    def test_ort_samt_unterorten(self):
+        """Place.eventsBelow, eventCountsBelow, children[].eventsBelow (Stufe 64): die Zahlen des Orts samt allen Ebenen darunter."""
+        for rolle in ("verwalter", "mitglied", None):
+            s = U.sitzung(rolle)
+            orte = [o["name"] for o in s.get("Places", "testbaum", list=1).json.get("places", [])]
+            self.assertTrue(orte or rolle is None, rolle)
+            for name in orte:
+                o = s.get("Place", "testbaum", name=name).json
+                unten = o["eventCountsBelow"]
+                self.assertEqual(o["eventsBelow"], sum(unten.values()), (rolle, name))
+                self.assertEqual(o["eventsBelow"], o["events"] + sum(c["eventsBelow"] for c in o["children"]), (rolle, name, o["children"]))
+                self.assertTrue(all(unten[k] >= o["eventCounts"][k] for k in unten), (rolle, name))
+                if not o["children"]:
+                    self.assertEqual(o["eventCounts"], unten, (rolle, name))
+        s = U.sitzung("verwalter")
+        o = s.get("Place", "testbaum", name="Offenbach").json
+        b = s.get("Place", "testbaum", name="Bieber, Offenbach").json
+        kinder = {c["name"]: c["eventsBelow"] for c in o["children"]}
+        self.assertEqual(b["eventsBelow"], kinder["Bieber, Offenbach"])
+        self.assertGreater(b["eventsBelow"], 0)
+        # jeder Unterort traegt dieselbe Zahl wie seine eigene Seite - auch einer nur aus _LOC, an dem nichts steht
+        for name, zahl in kinder.items():
+            self.assertEqual(s.get("Place", "testbaum", name=name).json["eventsBelow"], zahl, name)
+        self.assertIn(0, kinder.values(), kinder)
+        self.assertGreater(o["eventsBelow"], o["events"])
+        # eine oberste Ebene, an der selbst nichts steht: die Summe kommt von unten
+        oben = next((x for x in (s.get("Place", "testbaum", name=n).json for n in {p["parent"] for p in (s.get("Place", "testbaum", name=m).json
+                     for m in [q["name"] for q in s.get("Places", "testbaum", list=1).json["places"]]) if p.get("parent")}) if x.get("ok") is not False and x["events"] == 0), None)
+        if oben is not None:
+            self.assertGreater(oben["eventsBelow"], 0, oben["name"])
+
     def test_ein_ort(self):
         o = U.sitzung("verwalter").get("Place", "testbaum", name="offenbach").json
         self.assertEqual(("Offenbach", ["Offenbach"], None, 3), (o["name"], o["levels"], o["parent"], o["events"]))
@@ -1634,7 +1665,7 @@ class StufeZweiundfuenfzig(unittest.TestCase):
     """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
 
     def test_stufe(self):
-        self.assertEqual(63, U.sitzung(None).get("Info").json["api"])
+        self.assertEqual(64, U.sitzung(None).get("Info").json["api"])
 
     def test_beteiligte_mit_alter_und_verwandtschaft(self):
         person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json
@@ -2429,6 +2460,20 @@ class Schreiben(unittest.TestCase):
         # eine eingeschleuste Zeile bleibt Text
         self.assertEqual(True, s.post("Repository", "testbaum", {"phone": "1\n1 NOTE eingeschleust"}, xref=x).json["ok"])
         self.assertIn("\n1 PHON 1 1 NOTE eingeschleust", roh(x))
+
+    def test_heirat_der_eltern_in_der_ahnentafel(self):
+        """Pedigree.ancestors[].parentsMarriage (Stufe 64): Heirat der Eltern je Ahn, wie families[].marriage bei den Nachkommen."""
+        s = U.sitzung("verwalter")
+        ahnen = {a["n"]: a for a in s.get("Pedigree", "testbaum", xref="I4", generations=3).json["ancestors"]}
+        f1 = s.get("Family", "testbaum", xref="F1").json
+        self.assertIsNotNone(f1["marriage"])
+        self.assertEqual(f1["marriage"], ahnen[1]["parentsMarriage"], "I4 ist Kind in F1")
+        self.assertIsNone(ahnen[2]["parentsMarriage"], "I1 hat keine Elternfamilie")
+        # F1 ist im Testbaum nur fuer Verwalter sichtbar: wer die Familie nicht sieht, erfaehrt auch die Heirat nicht
+        for rolle in ("mitglied", None):
+            antwort = U.sitzung(rolle).get("Pedigree", "testbaum", xref="I4", generations=2).json
+            if antwort.get("ok") is not False:
+                self.assertIsNone(antwort["ancestors"][0]["parentsMarriage"], rolle)
 
     def test_quelle_und_archiv_pflegen(self):
         s = U.sitzung("admin")

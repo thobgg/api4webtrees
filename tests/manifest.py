@@ -509,7 +509,18 @@ FELDER = {
         ("stories[].body", 61, "Only with `xref`: the text as HTML."),
         ("stories[].languages", 61, "The languages the story is limited to (`de`, `en-GB` …); empty: every language."),
     ],
+    ("get", "Place"): [
+        ("eventsBelow", 64, "The visible events at this place and at all places below it, on every level – a country "
+         "or district often has no event of its own, then `events` is 0. `eventCountsBelow` splits the number like "
+         "`eventCounts` (`birth`, `marriage`, `death`, `other`). `events` and `eventCounts` still count only the "
+         "place itself."),
+        ("children[].eventsBelow", 64, "The same number for each place directly below: its own events and those of "
+         "all places below it; 0 for a place that exists only as a `_LOC` record."),
+    ],
     ("get", "Pedigree"): [
+        ("ancestors[].parentsMarriage", 64, "The marriage of the ancestor's parents (of the couple `2n` and `2n+1`) as "
+         "`{date, place}`, like `families[].marriage` in `Descendants`; `null` without a marriage, without a parent "
+         "family or when the viewer may not see the family."),
         ("ancestors[].siblings", 15, "With `siblings=1`: the ancestor's siblings from the same parent family (no "
          "half-siblings), as individual summaries."),
     ] + PERSON,

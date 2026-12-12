@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.45.0 – not yet released
+**Level 64 – a place counts its places below, the pedigree names the marriage of the parents.**
+Fields. `Place` has `eventsBelow` and `eventCountsBelow`: the visible events at the place and at all places below it,
+on every level – a country or district often has none of its own. Each entry of `children` has `eventsBelow` too.
+`events` and `eventCounts` are unchanged. In `Pedigree` every ancestor has `parentsMarriage`, date and place of the
+marriage of his or her parents, as `Descendants` has it for the couples below.
+
 ## 1.44.0 – 2026-12-12
 **Level 63 – address, phone, e-mail and web address of a repository can be written.**
 Fields. `POST Repository` takes `address` (several lines allowed), `phone`, `email` and `www` – what `GET Repository`
