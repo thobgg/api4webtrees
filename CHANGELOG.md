@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.45.0 – not yet released
+## 1.45.0 – 2026-12-12
 **Level 64 – a place counts its places below, the pedigree names the marriage of the parents.**
 Fields. `Place` has `eventsBelow` and `eventCountsBelow`: the visible events at the place and at all places below it,
 on every level – a country or district often has none of its own. Each entry of `children` has `eventsBelow` too.
