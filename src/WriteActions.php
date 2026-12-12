@@ -858,7 +858,13 @@ trait WriteActions
         $gedcom = $repo->gedcom();
 
         if ($rename) {
-            $gedcom = (string) preg_replace('/\n1 NAME [^\n]*(\n[2-9] [^\n]*)*/', '', $gedcom) . "\n1 NAME " . $name;
+            // Ab Stufe 63 bleibt der Name an seiner Stelle (sonst gleich hinter der Kopfzeile) - vorher rutschte er ans Ende.
+            $pattern = '/\n1 NAME [^\n]*(\n[2-9] [^\n]*)*/';
+            $marked  = (string) preg_replace($pattern, "\n1 NAME\x00", $gedcom, 1);
+            $marked  = (string) preg_replace($pattern, '', $marked);
+            $gedcom  = str_contains($marked, "\n1 NAME\x00")
+                ? str_replace("\n1 NAME\x00", "\n1 NAME " . $name, $marked)
+                : GedcomText::insertAfterFirstLine($marked, "\n1 NAME " . $name);
         }
 
         foreach ($lines as $tag => $value) {

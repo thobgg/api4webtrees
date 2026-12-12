@@ -2417,6 +2417,7 @@ class Schreiben(unittest.TestCase):
         text = roh(x)
         self.assertNotIn("ADDR", text); self.assertNotIn("CITY", text)
         self.assertEqual(("Kreisarchiv (neu)", "", "333", "neu@example.org", ""), lesen(x))
+        self.assertTrue(text.startswith(f"0 @{x}@ REPO\n1 NAME Kreisarchiv (neu)\n1 PHON 333"), "der Name bleibt an seiner Stelle: " + text)
         self.assertIn("\n1 PHON 222\n1 NOTE Montags zu\n2 CONT auch dienstags\n1 _EIGEN Wert", text)
         # Fehler: Name beim Anlegen Pflicht, leerer Name, nichts gesendet, Verweis als Wert, Rechte
         self.assertEqual("name-missing", s.post("Repository", "testbaum", {"phone": "1"}).json["error"])
