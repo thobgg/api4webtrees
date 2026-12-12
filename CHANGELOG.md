@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.43.0 – not yet released
+## 1.43.0 – 2026-12-12
 **Level 62 – recent changes for visitors, the FAQ page, `canEdit` at the family.**
 A field in `Home`, a route and a field. `Home` now has `recentChanges`: the block “Recent changes” of the home page
 with the manager's settings (period, order, whether user and time are shown) – every record once, only records the
