@@ -1369,7 +1369,7 @@ trait ReadActions
             return $denied;
         }
 
-        return response($this->familyJson($family, null) + ['media' => $this->mediaJson($family), 'tasks' => $this->tasksJson($family), 'lastChange' => $this->lastChangeJson($family)]);
+        return response($this->familyJson($family, null) + ['canEdit' => $family->canEdit(), 'media' => $this->mediaJson($family), 'tasks' => $this->tasksJson($family), 'lastChange' => $this->lastChangeJson($family)]);
     }
 
     /**

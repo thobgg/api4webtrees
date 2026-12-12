@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.43.0 – not yet released
+**Level 62 – recent changes for visitors, the FAQ page, `canEdit` at the family.**
+A field in `Home`, a route and a field. `Home` now has `recentChanges`: the block “Recent changes” of the home page
+with the manager's settings (period, order, whether user and time are shown) – every record once, only records the
+viewer may see, `null` when the block is not on the page. `GET Faq` returns the entries of the webtrees page “FAQ” in
+the order of the page; `faq-disabled` where the module is not available to the user. `Family` has `canEdit`, as
+`Individual` always had.
+
 ## 1.42.0 – 2026-12-11
 Level 61 in one release: what a client still lacked to read a tree the way webtrees shows it – six new read routes
 (`Search`, `Submitters`, `Submitter`, `Stories`, `Reports`, `Home`), the rest of the statistics page, and some fields.

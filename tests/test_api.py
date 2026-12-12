@@ -75,7 +75,7 @@ def leseaufrufe(baum="testbaum"):
         aufrufe.append(("Search", baum, {"mode": "advanced", "fields[INDI:BIRT:PLAC]": ort}))
     aufrufe.append(("Search", baum, {"mode": "advanced", "fields[INDI:OCCU]": BERUF}))
     aufrufe.append(("Search", baum, {"mode": "advanced", "fields[INDI:BIRT:DATE]": "1990", "modifiers[INDI:BIRT:DATE]": "2"}))
-    aufrufe += [("Submitters", baum, {}), ("Stories", baum, {}), ("Reports", baum, {}), ("Home", baum, {})]
+    aufrufe += [("Submitters", baum, {}), ("Stories", baum, {}), ("Reports", baum, {}), ("Home", baum, {}), ("Faq", baum, {})]
     aufrufe += [("Stories", baum, {"xref": x}) for x in personen]
     aufrufe.append(("Families", baum, {}))
     for name in ["Offen", "Markerlebend", "Markername", ""]:
@@ -1154,6 +1154,103 @@ class StufeDreissig(unittest.TestCase):
                 umgebung.sql("DELETE FROM wt_block_setting WHERE block_id = ?", nr)
                 umgebung.sql("DELETE FROM wt_block WHERE block_id = ?", nr)
 
+    def test_familie_bearbeitbar(self):
+        """Family.canEdit (Stufe 62): wie bei Individual - ob der Benutzer die Familie bearbeiten darf."""
+        self.assertIs(True, U.sitzung("admin").get("Family", "testbaum", xref="F1").json["canEdit"])
+        # F1 ist im Testbaum nur fuer Verwalter sichtbar - fuer die anderen Rollen eine Familie aus ihrer eigenen Liste
+        gesehen = {}
+        for rolle, erwartet in (("verwalter", True), ("bearbeiter", True), ("mitglied", False), (None, False)):
+            s = U.sitzung(rolle)
+            liste = [f["xref"] for f in s.get("Families", "testbaum").json["data"]]
+            gesehen[rolle] = liste
+            for xref in liste[:1]:
+                self.assertIs(erwartet, s.get("Family", "testbaum", xref=xref).json["canEdit"], (rolle, xref))
+        self.assertTrue(gesehen["verwalter"] and gesehen["bearbeiter"] and gesehen["mitglied"], gesehen)
+
+    def test_letzte_aenderungen(self):
+        """Home.recentChanges (Stufe 62): der Block Letzte Aenderungen der Startseite mit seinen Einstellungen."""
+        s = U.sitzung("admin")
+        baum = umgebung.sql("SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum'")[0][0]
+        self.assertEqual(200, s._senden(urllib.request.Request(s.url("/tree/testbaum"))).status)
+        self.assertIsNone(s.get("Home", "testbaum").json["recentChanges"], "der Block steht von Haus aus nicht auf der Startseite")
+        umgebung.sql("INSERT INTO wt_block (gedcom_id, location, block_order, module_name) VALUES (?, 'side', 95, 'recent_changes')", baum)
+        nr = umgebung.sql("SELECT MAX(block_id) FROM wt_block")[0][0]
+        nutzer = umgebung.sql("SELECT user_id FROM wt_user WHERE user_name = 'admin'")[0][0]
+        i1 = umgebung.sql("SELECT i_gedcom FROM wt_individuals WHERE i_file = ? AND i_id = 'I1'", baum)[0][0]
+        i3 = umgebung.sql("SELECT i_gedcom FROM wt_individuals WHERE i_file = ? AND i_id = 'I3'", baum)[0][0]
+        i4 = umgebung.sql("SELECT i_gedcom FROM wt_individuals WHERE i_file = ? AND i_id = 'I4'", baum)[0][0]
+        for xref, text, zeit in (("I1", i1, "datetime('now', '-2 days')"), ("I1", i1, "datetime('now', '-1 days')"),
+                                 ("I3", i3, "datetime('now', '-3 hours')"), ("F1", "", "datetime('now', '-1 hours')"),
+                                 ("I4", i4, "datetime('now', '-20 days')")):
+            umgebung.sql(f"INSERT INTO wt_change (change_time, status, gedcom_id, xref, old_gedcom, new_gedcom, user_id) VALUES ({zeit}, 'accepted', ?, ?, 'ALT-TEST', ?, ?)", baum, xref, text, nutzer)
+        try:
+            r = s.get("Home", "testbaum").json["recentChanges"]
+            # andere Tests hinterlassen eigene Zeilen im Aenderungsprotokoll - geprueft wird an den eigenen
+            self.assertEqual((7, len(r["records"]), False), (r["days"], r["total"], r["more"]))
+            kennungen = [e["xref"] for e in r["records"]]
+            self.assertEqual((1, 1), (kennungen.count("I1"), kennungen.count("I3")), "je Datensatz einmal")
+            self.assertLess(kennungen.index("I3"), kennungen.index("I1"), "neueste zuerst")
+            zeiten = [e["time"] for e in r["records"]]
+            self.assertEqual(sorted(zeiten, reverse=True), zeiten)
+            vorher = r["total"]
+            e = r["records"][kennungen.index("I1")]
+            self.assertEqual(("INDI", "Theodor Offen", "admin"), (e["type"], e["name"], e["user"]))
+            self.assertRegex(e["time"], r"^\d{4}-\d\d-\d\dT")
+            # der Besucher sieht den Lebenden nicht
+            gast = [e["xref"] for e in U.sitzung().get("Home", "testbaum").json["recentChanges"]["records"]]
+            self.assertIn("I1", gast)
+            self.assertNotIn("I3", gast)
+            # Einstellungen des Blocks: 30 Tage, nach Namen, ohne Benutzer und Datum
+            for name, wert in (("days", "30"), ("sortStyle", "name"), ("show_user", "0"), ("show_date", "0")):
+                umgebung.sql("INSERT INTO wt_block_setting (block_id, setting_name, setting_value) VALUES (?, ?, ?)", nr, name, wert)
+            r = s.get("Home", "testbaum").json["recentChanges"]
+            self.assertEqual(30, r["days"])
+            self.assertIn("I4", [e["xref"] for e in r["records"]], "dazu die 20 Tage alte Aenderung an I4")
+            self.assertGreaterEqual(r["total"], vorher)
+            self.assertEqual(len(set(e["xref"] for e in r["records"])), len(r["records"]), "je Datensatz einmal")
+            namen = [e["name"] for e in r["records"]]
+            self.assertLess(namen.index("Theodor Offen"), len(namen))
+            self.assertEqual({(None, None)}, {(e["time"], e["user"]) for e in r["records"]})
+            # Quelle Stammbaum: die CHAN-Angaben der Personen und Familien
+            umgebung.sql("INSERT INTO wt_block_setting (block_id, setting_name, setting_value) VALUES (?, 'source', 'genealogy')", nr)
+            r = s.get("Home", "testbaum").json["recentChanges"]
+            self.assertEqual(r["total"], len(r["records"]))
+            self.assertTrue(all(e["type"] in ("INDI", "FAM") for e in r["records"]), r)
+        finally:
+            umgebung.sql("DELETE FROM wt_change WHERE old_gedcom = 'ALT-TEST'")
+            umgebung.sql("DELETE FROM wt_block_setting WHERE block_id = ?", nr)
+            umgebung.sql("DELETE FROM wt_block WHERE block_id = ?", nr)
+
+    def test_faq(self):
+        """Faq (Stufe 62): die Eintraege der Seite FAQ in ihrer Reihenfolge, nach Sprache und Freigabe des Moduls."""
+        s = U.sitzung("admin")
+        baum = umgebung.sql("SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum'")[0][0]
+        self.assertEqual({"total": 0, "faqs": []}, s.get("Faq", "testbaum").json)
+        nummern = []
+        for wo, reihe, kopf, text, sprachen in ((None, 2, "Zweite Frage", "<p>fuer alle Baeume</p>", ""), (baum, 1, "Erste Frage", "<p>nur <b>dieser</b> Baum</p>", ""),
+                                                (baum, 3, "English", "<p>English only</p>", "en-GB,en-US"), (-99, 0, "Fremd", "<p>anderer Baum</p>", "")):
+            umgebung.sql("INSERT INTO wt_block (gedcom_id, block_order, module_name) VALUES (?, ?, 'faq')", wo, reihe)
+            nr = umgebung.sql("SELECT MAX(block_id) FROM wt_block")[0][0]
+            nummern.append(nr)
+            for name, wert in (("header", kopf), ("faqbody", text), ("languages", sprachen)):
+                umgebung.sql("INSERT INTO wt_block_setting (block_id, setting_name, setting_value) VALUES (?, ?, ?)", nr, name, wert)
+        try:
+            a = s.get("Faq", "testbaum").json
+            self.assertEqual([("Erste Frage", "<p>nur <b>dieser</b> Baum</p>"), ("Zweite Frage", "<p>fuer alle Baeume</p>")], [(f["header"], f["body"]) for f in a["faqs"]])
+            self.assertEqual((2, nummern[1]), (a["total"], a["faqs"][0]["id"]))
+            self.assertEqual(a, U.sitzung().get("Faq", "testbaum").json, "der Besucher sieht dieselbe Seite")
+            # Menue des Moduls nur noch fuer Verwalter freigegeben
+            umgebung.sql("INSERT INTO wt_module_privacy (module_name, gedcom_id, interface, access_level) VALUES ('faq', ?, 'Fisharebest\\Webtrees\\Module\\ModuleMenuInterface', 0)", baum)
+            try:
+                self.assertEqual("faq-disabled", U.sitzung().get("Faq", "testbaum").json["error"])
+                self.assertEqual(2, s.get("Faq", "testbaum").json["total"])
+            finally:
+                umgebung.sql("DELETE FROM wt_module_privacy WHERE module_name = 'faq'")
+        finally:
+            for nr in nummern:
+                umgebung.sql("DELETE FROM wt_block_setting WHERE block_id = ?", nr)
+                umgebung.sql("DELETE FROM wt_block WHERE block_id = ?", nr)
+
     def test_name_ohne_leerzeichen_vor_dem_familiennamen(self):
         """Heredis schreibt "Benoit Joseph/PRUVOST/": die Ausgabe ergaenzt das Leerzeichen, die Daten bleiben."""
         s = U.sitzung("admin")
@@ -1537,7 +1634,7 @@ class StufeZweiundfuenfzig(unittest.TestCase):
     """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
 
     def test_stufe(self):
-        self.assertEqual(61, U.sitzung(None).get("Info").json["api"])
+        self.assertEqual(62, U.sitzung(None).get("Info").json["api"])
 
     def test_beteiligte_mit_alter_und_verwandtschaft(self):
         person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json

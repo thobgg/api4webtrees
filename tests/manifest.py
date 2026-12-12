@@ -202,6 +202,10 @@ ROUTEN = [
      "tree and that webtrees shows the user; an HTML block limited to languages only in the language of the request; "
      "embedded statistics (`#totalIndividuals#` …) are filled in by webtrees. `news` is `null` when the block is not "
      "on the page. `subject`, `body` and `html` are HTML as written by the manager.", [], None),
+    ("get", "Faq", True, 62, "visitor",
+     "The entries of the webtrees page “FAQ”, in the order of the page: `id`, `header` and `body` (HTML as written by "
+     "the manager) – those for all trees and those of this tree; an entry limited to languages only in the language "
+     "of the request. `faq-disabled` where the module is switched off or its menu is not released to the user.", [], None),
     ("get", "Bookmarks", True, 11, "member", "The signed-in user's bookmarks in this tree. From level 30 they are webtrees' own favourites "
      "(table `favorite`, block “My favourites” on “My page”): `data` the user's, `treeFavorites` the tree's (set by managers), "
      "each person with `note`. Bookmarks from the old user setting (levels 11–29) are taken over once.", [], None),
@@ -475,6 +479,7 @@ PERSON = [
 
 FELDER = {
     ("get", "Family"): [
+        ("canEdit", 62, "Whether the user may edit the family, as in `Individual`."),
         ("children[].marriages", 10, "Per spouse family of the child `family`, `spouse` (the name), `date` and `place` "
          "of the marriage; `date` is `null` without a date."),
         ("uids", 34, "`1 _UID` of the family."),
@@ -487,6 +492,14 @@ FELDER = {
          "`surname` a client can so arrange the bearers of a name into branches itself, like the webtrees list "
          "“Branches”."),
     ] + PERSON,
+    ("get", "Home"): [
+        ("recentChanges", 62, "The block “Recent changes” of the home page with its settings, `null` when it is not on "
+         "the page or not shown to the user: `days` (the period the manager set), `total`, `more` (more than 500) and "
+         "`records` with `xref`, `type` (`INDI`, `FAM`, `SOUR` …), `name`, `url`, `time` (ISO 8601) and `user` (user "
+         "name). Every record once with its latest change, in the order the manager set (newest first by default); "
+         "only records the viewer may see – so a visitor gets what webtrees shows a visitor, while `Changes` needs a "
+         "member. `time` and `user` are `null` where the block hides them."),
+    ],
     ("get", "Stories"): [
         ("stories[].body", 61, "Only with `xref`: the text as HTML."),
         ("stories[].languages", 61, "The languages the story is limited to (`de`, `en-GB` …); empty: every language."),
@@ -650,7 +663,7 @@ FELDER = {
 
 FEHLER = sorted(set(re.findall(r"error\((\d+), '([a-z-]+)'\)", "".join(
     open(os.path.join(umgebung.MODUL, f)).read() for f in
-    ["Api4WebtreesModule.php", "src/ReadActions.php", "src/WriteActions.php", "src/AppPages.php", "src/MergeActions.php", "src/TaskActions.php", "src/MessageActions.php", "src/DeviceActions.php", "src/ExtractActions.php", "src/SearchActions.php", "src/SubmitterActions.php", "src/ReportActions.php"]))),
+    ["Api4WebtreesModule.php", "src/ReadActions.php", "src/WriteActions.php", "src/AppPages.php", "src/MergeActions.php", "src/TaskActions.php", "src/MessageActions.php", "src/DeviceActions.php", "src/ExtractActions.php", "src/SearchActions.php", "src/SubmitterActions.php", "src/ReportActions.php", "src/HomeActions.php"]))),
     key=lambda e: (e[0], e[1]))
 
 
@@ -769,12 +782,18 @@ def sammeln(u):
     umgebung.sql("INSERT INTO wt_module (module_name, status) VALUES ('austrian-history', 'enabled') "
                  "ON CONFLICT (module_name) DO UPDATE SET status = 'enabled'")
     admin._senden(urllib.request.Request(admin.url("/tree/testbaum")))   # der Kern legt die Bloecke der Startseite an
+    merken("get", "Home", admin.get("Home", "testbaum"))   # ohne den Block Letzte Aenderungen: recentChanges ist null
     umgebung.sql("INSERT INTO wt_news (gedcom_id, subject, body) VALUES (?, 'Neuigkeit', '<p>Text der Neuigkeit</p>')", baum_nr)
     umgebung.sql("INSERT INTO wt_block (gedcom_id, location, block_order, module_name) VALUES (?, 'main', 90, 'html')", baum_nr)
     nr = umgebung.sql("SELECT MAX(block_id) FROM wt_block")[0][0]
+    umgebung.sql("INSERT INTO wt_block (gedcom_id, location, block_order, module_name) VALUES (?, 'side', 95, 'recent_changes')", baum_nr)
+    umgebung.sql("INSERT INTO wt_block (gedcom_id, block_order, module_name) VALUES (?, 1, 'faq')", baum_nr)
+    faq = umgebung.sql("SELECT MAX(block_id) FROM wt_block")[0][0]
+    for name, wert in (("header", "Wer pflegt den Stammbaum?"), ("faqbody", "<p>Die Familie.</p>"), ("languages", "")):
+        umgebung.sql("INSERT INTO wt_block_setting (block_id, setting_name, setting_value) VALUES (?, ?, ?)", faq, name, wert)
     for name, wert in (("title", "Willkommen"), ("html", "<p>Der Baum hat #totalIndividuals# Personen.</p>"), ("languages", "")):
         umgebung.sql("INSERT INTO wt_block_setting (block_id, setting_name, setting_value) VALUES (?, ?, ?)", nr, name, wert)
-    for aktion, params in (("Submitters", {}), ("Submitter", {"xref": "X1"}), ("Stories", {}), ("Stories", {"xref": "I1"}), ("Home", {})):
+    for aktion, params in (("Submitters", {}), ("Submitter", {"xref": "X1"}), ("Stories", {}), ("Stories", {"xref": "I1"}), ("Home", {}), ("Faq", {})):
         merken("get", aktion, admin.get(aktion, "testbaum", **params))
     # Die Statistik nennt einzelne Personen (juengster Vater ...): einmal vor dem Foto unten abfragen, sonst gilt deren
     # thumb im Schema als immer gesetzt.
