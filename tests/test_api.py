@@ -1634,7 +1634,7 @@ class StufeZweiundfuenfzig(unittest.TestCase):
     """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
 
     def test_stufe(self):
-        self.assertEqual(62, U.sitzung(None).get("Info").json["api"])
+        self.assertEqual(63, U.sitzung(None).get("Info").json["api"])
 
     def test_beteiligte_mit_alter_und_verwandtschaft(self):
         person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json
@@ -2383,6 +2383,51 @@ class Schreiben(unittest.TestCase):
         neu = [f for f in s.get("Family", "testbaum", xref="F1").json["facts"] if f["tag"] == "MARR" and f["date"] and f["date"]["year"] == 1830 and f["date"]["gedcom"] == "5 JUN 1830"]
         self.assertEqual(True, s.post("DeleteFact", "testbaum", {"factId": neu[0]["id"]}, xref="F1").json["ok"])
         self.assertIn("2 DATE 1828\n2 TYPE civil", umgebung.sql("SELECT f_gedcom FROM wt_families WHERE f_id = 'F1'")[0][0])
+
+    def test_archiv_anschrift_schreiben(self):
+        """POST Repository (Stufe 63): Anschrift, Telefon, E-Mail, Webadresse - gesendet = setzen, '' = entfernen, sonst bleibt alles."""
+        s = U.sitzung("admin")
+        baum = umgebung.sql("SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum'")[0][0]
+        lesen = lambda x: (lambda a: (a["name"], a["address"], a["phone"], a["email"], a["www"]))(s.get("Repository", "testbaum", xref=x).json)
+        roh = lambda x: umgebung.sql("SELECT o_gedcom FROM wt_other WHERE o_file = ? AND o_id = ?", baum, x)[0][0]
+        # anlegen mit allen Angaben, die Anschrift mehrzeilig
+        r = s.post("Repository", "testbaum", {"name": "Kreisarchiv Anschrift", "address": "Schlossplatz 1\r\n12345 Zitadorf", "phone": " 06181 123 ",
+                                              "email": "archiv@example.org", "www": "https://archiv.example.org"})
+        self.assertEqual(True, r.json["ok"], r); x = r.json["xref"]
+        self.assertEqual(("Kreisarchiv Anschrift", "Schlossplatz 1\n12345 Zitadorf", "06181 123", "archiv@example.org", "https://archiv.example.org"), lesen(x))
+        self.assertIn("\n1 ADDR Schlossplatz 1\n2 CONT 12345 Zitadorf", roh(x))
+        # nur das Telefon aendern, ohne Namen: alles andere bleibt
+        self.assertEqual(True, s.post("Repository", "testbaum", {"phone": "06181 999"}, xref=x).json["ok"])
+        self.assertEqual(("Kreisarchiv Anschrift", "Schlossplatz 1\n12345 Zitadorf", "06181 999", "archiv@example.org", "https://archiv.example.org"), lesen(x))
+        # leer = Zeile entfernen; null und weggelassen = nicht anfassen
+        self.assertEqual(True, s.post("Repository", "testbaum", {"email": "", "www": None}, xref=x).json["ok"])
+        self.assertEqual(("Kreisarchiv Anschrift", "Schlossplatz 1\n12345 Zitadorf", "06181 999", "", "https://archiv.example.org"), lesen(x))
+        self.assertNotIn("EMAIL", roh(x))
+        # verlustfrei: zweite Telefonnummer, gegliederte Anschrift, Notiz und fremde Zeilen bleiben; nur die erste Zeile ihrer Art wird ersetzt
+        umgebung.sql("UPDATE wt_other SET o_gedcom = ? WHERE o_file = ? AND o_id = ?",
+                     f"0 @{x}@ REPO\n1 NAME Kreisarchiv Anschrift\n1 ADDR Alt 1\n2 CONT Alt 2\n2 CITY Zitadorf\n2 POST 12345\n1 PHON 111\n1 PHON 222\n1 NOTE Montags zu\n2 CONT auch dienstags\n1 _EIGEN Wert\n1 WWW https://alt.example.org", baum, x)
+        self.assertEqual(True, s.post("Repository", "testbaum", {"address": "Neu 1\nNeu 2\nNeu 3", "phone": "333", "www": ""}, xref=x).json["ok"])
+        text = roh(x)
+        self.assertIn("\n1 ADDR Neu 1\n2 CONT Neu 2\n2 CONT Neu 3\n2 CITY Zitadorf\n2 POST 12345\n1 PHON 333\n1 PHON 222\n1 NOTE Montags zu\n2 CONT auch dienstags\n1 _EIGEN Wert", text)
+        self.assertNotIn("Alt", text)
+        self.assertNotIn("WWW", text)
+        self.assertEqual(("Kreisarchiv Anschrift", "Neu 1\nNeu 2\nNeu 3", "333", "", ""), lesen(x))
+        # Anschrift entfernen nimmt ihre Unterzeilen mit; Name und Angaben in einem Aufruf
+        self.assertEqual(True, s.post("Repository", "testbaum", {"name": "Kreisarchiv (neu)", "address": "", "email": "neu@example.org"}, xref=x).json["ok"])
+        text = roh(x)
+        self.assertNotIn("ADDR", text); self.assertNotIn("CITY", text)
+        self.assertEqual(("Kreisarchiv (neu)", "", "333", "neu@example.org", ""), lesen(x))
+        self.assertIn("\n1 PHON 222\n1 NOTE Montags zu\n2 CONT auch dienstags\n1 _EIGEN Wert", text)
+        # Fehler: Name beim Anlegen Pflicht, leerer Name, nichts gesendet, Verweis als Wert, Rechte
+        self.assertEqual("name-missing", s.post("Repository", "testbaum", {"phone": "1"}).json["error"])
+        self.assertEqual("name-missing", s.post("Repository", "testbaum", {"name": "", "phone": "1"}, xref=x).json["error"])
+        self.assertEqual("name-missing", s.post("Repository", "testbaum", {}, xref=x).json["error"])
+        self.assertEqual("invalid-value", s.post("Repository", "testbaum", {"www": "@I1@"}, xref=x).json["error"])
+        self.assertIn(U.sitzung("mitglied").post("Repository", "testbaum", {"phone": "1"}, xref=x).json["error"], ("not-editable", "forbidden"))
+        self.assertEqual("333", lesen(x)[2])
+        # eine eingeschleuste Zeile bleibt Text
+        self.assertEqual(True, s.post("Repository", "testbaum", {"phone": "1\n1 NOTE eingeschleust"}, xref=x).json["ok"])
+        self.assertIn("\n1 PHON 1 1 NOTE eingeschleust", roh(x))
 
     def test_quelle_und_archiv_pflegen(self):
         s = U.sitzung("admin")

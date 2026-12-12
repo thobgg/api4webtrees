@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.44.0 – not yet released
+**Level 63 – address, phone, e-mail and web address of a repository can be written.**
+Fields. `POST Repository` takes `address` (several lines allowed), `phone`, `email` and `www` – what `GET Repository`
+has returned since level 55: sent = set, empty = remove, left out = untouched. When changing, `name` may now be left
+out if one of these fields is sent. Only the first line of its kind is replaced; further phone numbers, structured
+address lines, notes and everything else of the record stay as they are.
+
 ## 1.43.0 – 2026-12-12
 **Level 62 – recent changes for visitors, the FAQ page, `canEdit` at the family.**
 A field in `Home`, a route and a field. `Home` now has `recentChanges`: the block “Recent changes” of the home page

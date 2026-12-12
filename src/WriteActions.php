@@ -807,9 +807,28 @@ trait WriteActions
     {
         $tree = Validator::attributes($request)->tree();
         $xref = $this->xrefOptional($request);
-        $name = GedcomText::line($this->str($this->body($request), 'name'));
+        $body = $this->body($request);
+        $name = GedcomText::line($this->str($body, 'name'));
 
-        if ($name === '' || GedcomText::looksLikePointer($name)) {
+        // Ab Stufe 63: Anschrift, Telefon, E-Mail, Webadresse. Gesendet = setzen, '' = entfernen, weggelassen = bleibt.
+        $lines = [];
+
+        foreach (['address' => 'ADDR', 'phone' => 'PHON', 'email' => 'EMAIL', 'www' => 'WWW'] as $field => $tag) {
+            if (is_string($body[$field] ?? null)) {
+                $value = $tag === 'ADDR' ? GedcomText::multiline($body[$field], 2) : GedcomText::line($body[$field]);
+
+                if (GedcomText::looksLikePointer($value)) {
+                    return $this->error(400, 'invalid-value');
+                }
+
+                $lines[$tag] = $value;
+            }
+        }
+
+        // Der Name ist beim Anlegen Pflicht; beim Aendern darf er fehlen, wenn nur die anderen Angaben kommen.
+        $rename = $xref === '' || array_key_exists('name', $body) || $lines === [];
+
+        if ($rename && ($name === '' || GedcomText::looksLikePointer($name))) {
             return $this->error(400, 'name-missing');
         }
 
@@ -818,7 +837,13 @@ trait WriteActions
                 return $this->error(403, 'not-editable');
             }
 
-            $repo = $tree->createRecord("0 @@ REPO\n1 NAME " . $name);
+            $gedcom = "0 @@ REPO\n1 NAME " . $name;
+
+            foreach ($lines as $tag => $value) {
+                $gedcom .= $value === '' ? '' : "\n1 " . $tag . ' ' . $value;
+            }
+
+            $repo = $tree->createRecord($gedcom);
 
             return $this->written($repo, ['xref' => $repo->xref()], 201);
         }
@@ -830,8 +855,32 @@ trait WriteActions
             return $denied;
         }
 
-        $gedcom = (string) preg_replace('/\n1 NAME [^\n]*(\n[2-9] [^\n]*)*/', '', $repo->gedcom());
-        $repo->updateRecord($gedcom . "\n1 NAME " . $name, true);
+        $gedcom = $repo->gedcom();
+
+        if ($rename) {
+            $gedcom = (string) preg_replace('/\n1 NAME [^\n]*(\n[2-9] [^\n]*)*/', '', $gedcom) . "\n1 NAME " . $name;
+        }
+
+        foreach ($lines as $tag => $value) {
+            // Nur die erste Zeile ihrer Art (die GET Repository nennt); weitere und alle fremden Unterzeilen bleiben.
+            $pattern = '/\n1 ' . $tag . '(?: [^\n]*)?((?:\n[2-9] [^\n]*)*)/';
+
+            if (preg_match($pattern, $gedcom) !== 1) {
+                $gedcom .= $value === '' ? '' : "\n1 " . $tag . ' ' . $value;
+                continue;
+            }
+
+            $gedcom = (string) preg_replace_callback($pattern, static function (array $match) use ($tag, $value): string {
+                if ($value === '') {
+                    return '';
+                }
+
+                // Fortsetzungen des alten Werts fallen weg, gegliederte Unterzeilen (2 ADR1, 2 CITY ...) bleiben.
+                return "\n1 " . $tag . ' ' . $value . preg_replace('/\n2 (CONT|CONC)(?: [^\n]*)?/', '', $match[1]);
+            }, $gedcom, 1);
+        }
+
+        $repo->updateRecord($gedcom, true);
 
         return $this->written($repo, ['xref' => $repo->xref()]);
     }

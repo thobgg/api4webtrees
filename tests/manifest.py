@@ -325,8 +325,13 @@ ROUTEN = [
      "Create a source (no `xref`, `title` required) or change one (`xref`). Only the parts named in the body are "
      "replaced; media, further repositories and unknown lines are kept. Media are added with the route Media and `xref` of the source.",
      [P("xref", "Source identifier when changing, e.g. `S12`")], "`{title?, author?, publication?, abbreviation?, text?, note?, repository?: \"R1\" | \"\", callNumber?}`"),
-    ("post", "Repository", True, 18, "editor", "Create a repository (no `xref`) or rename one (`xref`).",
-     [P("xref", "Repository identifier when changing, e.g. `R1`")], "`{name}`"),
+    ("post", "Repository", True, 18, "editor", "Create a repository (no `xref`) or change one (`xref`). From level 63 "
+     "also `address` (may have several lines), `phone`, `email` and `www`, the fields `GET Repository` returns: sent = "
+     "set, `\"\"` = remove the line, left out or `null` = untouched. `name` is required when creating; when changing "
+     "it may be left out if one of the other fields is sent (before level 63 it was always required). Only the first "
+     "line of its kind is replaced – further phone numbers, structured address lines (`CITY`, `POST` …), notes and "
+     "everything else of the record stay.",
+     [P("xref", "Repository identifier when changing, e.g. `R1`")], "`{name?, address?, phone?, email?, www?}`"),
     ("post", "MediaFromFile", True, 18, "editor",
      "Media object for a file that already lies in the tree's media folder (e.g. a scan from the archive): returns the "
      "existing object's identifier or creates one, without linking it. `type` defaults to `document`.",
@@ -835,6 +840,7 @@ def sammeln(u):
     umgebung.sql("DELETE FROM wt_site_setting WHERE setting_name = 'SHOW_REGISTER_CAUTION'")
     archiv = admin.post("Repository", "testbaum", {"name": "Manifestarchiv"})
     merken("post", "Repository", archiv)
+    merken("post", "Repository", admin.post("Repository", "testbaum", {"address": "Manifestweg 1\n12345 Manifeststadt", "phone": "0123", "email": "", "www": "https://example.org"}, xref=archiv.json["xref"]))
     quelle = admin.post("Source", "testbaum", {"title": "Manifestquelle", "author": "Manifest", "repository": archiv.json["xref"], "callNumber": "M 1"})
     merken("post", "Source", quelle)
     merken("post", "Source", admin.post("Source", "testbaum", {"publication": "Manifeststadt, 1900"}, xref=quelle.json["xref"]))
