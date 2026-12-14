@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.46.0 – not yet released
+**Level 65 – the kind of an event can be changed.**
+A field. `POST Fact` with `factId` takes `tag` and changes the kind of the event – a baptism that is really the birth
+no longer has to be entered again. Allowed within BIRT, CHR and BAPM; DEAT, BURI and CREM; MARR, ENGA and MARB
+(families). Only the first line changes; date, place, sources, notes, media and associates stay. Other changes give
+`invalid-tag`.
+Fix. A place written in the file with a comma at the start or end (`Town, Country,`) is found by `Place` instead of
+`not-found`.
+
 ## 1.45.0 – 2026-12-12
 **Level 64 – a place counts its places below, the pedigree names the marriage of the parents.**
 Fields. `Place` has `eventsBelow` and `eventCountsBelow`: the visible events at the place and at all places below it,

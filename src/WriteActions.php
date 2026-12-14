@@ -36,6 +36,7 @@ use function array_splice;
 use function array_pad;
 use function array_keys;
 use function array_filter;
+use function array_merge;
 use function class_exists;
 use function explode;
 use function implode;
@@ -132,6 +133,20 @@ trait WriteActions
 
             if ($old instanceof ResponseInterface) {
                 return $old;
+            }
+        }
+
+        // Ab Stufe 65: beim Aendern wechselt tag die Ereignisart innerhalb von TAG_SWITCH_GROUPS (Taufe -> Geburt ...)
+        if ($old !== null && $this->str($body, 'gedcom') === '') {
+            $new_tag = strtoupper(trim($this->str($body, 'tag')));
+            $old_tag = $this->shortTag($old->tag());
+
+            if ($new_tag !== '' && $new_tag !== $old_tag) {
+                $group = array_values(array_filter(self::TAG_SWITCH_GROUPS, static fn (array $g): bool => in_array($old_tag, $g, true)));
+
+                if ($group === [] || !in_array($new_tag, $group[0], true)) {
+                    return $this->error(400, 'invalid-tag');
+                }
             }
         }
 
@@ -1679,6 +1694,13 @@ trait WriteActions
             [$gedcom] = explode("\n", $old, 2);
             $tag      = preg_match('/^1 (\S+)/', $gedcom, $match) === 1 ? $match[1] : '';
             $rest     = substr($old, strlen($gedcom));
+
+            // Ab Stufe 65: andere Ereignisart (geprueft in postFactAction) - nur die erste Zeile aendert sich
+            $new_tag = strtoupper(trim($this->str($body, 'tag')));
+            if ($new_tag !== '' && $new_tag !== $tag && in_array($new_tag, array_merge(...self::TAG_SWITCH_GROUPS), true)) {
+                $gedcom = '1 ' . $new_tag . substr($gedcom, strlen('1 ' . $tag));
+                $tag    = $new_tag;
+            }
 
             if (array_key_exists('value', $body)) {
                 $value  = GedcomText::multiline($this->str($body, 'value'), 2);

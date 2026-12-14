@@ -1681,7 +1681,7 @@ class StufeZweiundfuenfzig(unittest.TestCase):
     """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
 
     def test_stufe(self):
-        self.assertEqual(64, U.sitzung(None).get("Info").json["api"])
+        self.assertEqual(65, U.sitzung(None).get("Info").json["api"])
 
     def test_beteiligte_mit_alter_und_verwandtschaft(self):
         person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json
@@ -3438,6 +3438,51 @@ class Auszug(unittest.TestCase):
         datei = re.search(r"\n0 @[^@]+@ OBJE\r?\n1 FILE (.+)", g).group(1).strip()
         self.assertIn(datei, namen)
         self.assertEqual(manifest.PNG, z.read(datei))
+
+
+class StufeFuenfundsechzig(unittest.TestCase):
+    """Stufe 65: POST Fact mit factId und tag wechselt die Ereignisart innerhalb Geburt/Taufe, Tod/Bestattung, Heirat/Verlobung."""
+
+    def ged(self, tabelle, spalte, xref):
+        return umgebung.sql(f"SELECT {spalte} FROM {tabelle} WHERE {spalte[0]}_id = ?", xref)[0][0]
+
+    def test_ereignisart_wechseln(self):
+        s = U.sitzung("bearbeiter")
+        a = U.sitzung("admin")
+        p = a.post("AddIndividual", "testbaum", {"relation": "none", "given": "Art", "surname": "Wechsel", "sex": "F", "dead": True}).json["xref"]
+        taufe = "\n2 DATE 3 MAR 1850\n2 PLAC Offenbach\n2 SOUR @S1@\n3 PAGE Seite 7\n2 NOTE Eigentlich die Geburt\n2 _GODP Anna Pate"
+        self.assertTrue(a.post("Fact", "testbaum", {"gedcom": "1 CHR" + taufe}, xref=p).json["ok"])
+        fakt = next(f for f in s.get("Individual", "testbaum", xref=p).json["facts"] if f["tag"] == "CHR")
+        vorher = re.search(r"\n1 CHR(\n[2-9] [^\n]*)+", self.ged("wt_individuals", "i_gedcom", p)).group(0)
+        # Bearbeiter darf; nur die erste Zeile aendert sich, die neue factId kommt aus den Fakten
+        self.assertTrue(s.post("Fact", "testbaum", {"factId": fakt["id"], "tag": "birt"}, xref=p).json["ok"])
+        a.post("Accept", "testbaum", {}, xref=p)
+        self.assertIn(vorher.replace("1 CHR", "1 BIRT", 1), self.ged("wt_individuals", "i_gedcom", p))
+        self.assertNotIn("1 CHR", self.ged("wt_individuals", "i_gedcom", p))
+        geb = next(f for f in a.get("Individual", "testbaum", xref=p).json["facts"] if f["tag"] == "BIRT")
+        # Wechsel und zugleich Datum aendern; andere Gruppe oder unbekannte Art: invalid-tag, nichts geschrieben
+        for falsch in ("DEAT", "MARR", "OCCU", "XYZ"):
+            self.assertEqual("invalid-tag", a.post("Fact", "testbaum", {"factId": geb["id"], "tag": falsch}, xref=p).json["error"], falsch)
+        self.assertTrue(a.post("Fact", "testbaum", {"factId": geb["id"], "tag": "BAPM", "date": "4 MAR 1850"}, xref=p).json["ok"])
+        ged = self.ged("wt_individuals", "i_gedcom", p)
+        self.assertIn(vorher.replace("1 CHR", "1 BAPM", 1).replace("3 MAR", "4 MAR"), ged)
+        # gleiche Art wie bisher: wie immer, kein Fehler
+        bapm = next(f for f in a.get("Individual", "testbaum", xref=p).json["facts"] if f["tag"] == "BAPM")
+        self.assertTrue(a.post("Fact", "testbaum", {"factId": bapm["id"], "tag": "BAPM", "place": "Hanau"}, xref=p).json["ok"])
+        # "1 DEAT Y" ohne alles: die neue Art behaelt das Y (GEDCOM schreibt ein leeres Ereignis so)
+        self.assertTrue(a.post("Fact", "testbaum", {"gedcom": "1 DEAT Y"}, xref=p).json["ok"])
+        tod = next(f for f in a.get("Individual", "testbaum", xref=p).json["facts"] if f["tag"] == "DEAT")
+        self.assertTrue(a.post("Fact", "testbaum", {"factId": tod["id"], "tag": "BURI"}, xref=p).json["ok"])
+        self.assertIn("\n1 BURI Y", self.ged("wt_individuals", "i_gedcom", p))
+        # Familie: Heirat -> Verlobung; Mitglied darf nicht
+        p2 = a.post("AddIndividual", "testbaum", {"relation": "none", "given": "Bert", "surname": "Wechsel", "sex": "M", "dead": True}).json["xref"]
+        fam = a.post("Link", "testbaum", {"individual": p2, "relation": "spouse", "relativeTo": p}).json["family"]
+        self.assertTrue(a.post("Fact", "testbaum", {"gedcom": "1 MARR\n2 DATE 1870\n2 TYPE RELIGIOUS"}, xref=fam).json["ok"])
+        ehe = next(f for f in a.get("Family", "testbaum", xref=fam).json["facts"] if f["tag"] == "MARR")
+        self.assertNotEqual(True, U.sitzung("mitglied").post("Fact", "testbaum", {"factId": ehe["id"], "tag": "ENGA"}, xref=fam).json.get("ok"))
+        self.assertEqual("invalid-tag", a.post("Fact", "testbaum", {"factId": ehe["id"], "tag": "BIRT"}, xref=fam).json["error"])
+        self.assertTrue(a.post("Fact", "testbaum", {"factId": ehe["id"], "tag": "ENGA"}, xref=fam).json["ok"])
+        self.assertIn("\n1 ENGA\n2 DATE 1870\n2 TYPE RELIGIOUS", self.ged("wt_families", "f_gedcom", fam))
 
 
 if __name__ == "__main__":

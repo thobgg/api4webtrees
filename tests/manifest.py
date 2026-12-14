@@ -312,7 +312,10 @@ ROUTEN = [
      "`cause` and `age` (level 48) set `2 CAUS` and `2 AGE`, empty removes the line; the age is written the way webtrees does "
      "(`72Y 3M` → `72y 3m`, `stillborn` → `STILLBORN`). A further name (level 48): `{tag: \"NAME\", value: \"Anna /Meier/\", type: \"BIRTH\"}` – "
      "`type` with a value from `Tags` `nameTypes`; `Reorder` (`names`) puts it first. An event of the full `Tags` list without date, "
-     "place or value is written as `1 WILL Y`. Errors `invalid-name`, `invalid-value`."),
+     "place or value is written as `1 WILL Y`. `tag` with `factId` (level 65) changes the kind of event, only within "
+     "BIRT ↔ CHR ↔ BAPM, DEAT ↔ BURI ↔ CREM and MARR ↔ ENGA ↔ MARB: only the first line changes, everything below it "
+     "(date, place, sources, notes, media, associates) stays; other fields may be sent along. The same tag as before "
+     "changes nothing, any other tag gives `invalid-tag`. Errors `invalid-name`, `invalid-tag`, `invalid-value`."),
     ("post", "Association", True, 20, "editor",
      "Write godparents, witnesses and other associates of a fact. `linked` replaces the linked individuals (`2 _ASSO` + "
      "`3 RELA`, written as webtrees does: `godparent`/`witness`; `other` needs `rela`); an individual already linked keeps "
