@@ -908,6 +908,22 @@ class StufeDreissig(unittest.TestCase):
             fakt = next(f for f in s.get("Individual", "testbaum", xref="I21").json["facts"] if f["tag"] == "BIRT")
             self.assertEqual(True, s.post("DeleteFact", "testbaum", {"factId": fakt["id"]}, xref="I21").json["ok"])
 
+    def test_ort_mit_komma_am_ende(self):
+        """Ein Ort, der in der Datei mit Komma endet ("Kommaheim, Offenbach,", so schreiben ihn manche Programme): webtrees
+        legt ihn ohne das Komma ab, Place findet ihn unter diesem Namen mit seinem Ereignis (vorher not-found)."""
+        s = U.sitzung("admin")
+        a = s.post("Fact", "testbaum", {"gedcom": "1 DEAT\n2 DATE 1901\n2 PLAC , Kommaheim, Offenbach,"}, xref="I21")
+        self.assertEqual(True, a.json["ok"], a)
+        try:
+            fakt = next(f for f in s.get("Individual", "testbaum", xref="I21").json["facts"] if f["tag"] == "DEAT")
+            self.assertEqual("Kommaheim, Offenbach", fakt["place"]["name"])
+            o = s.get("Place", "testbaum", name="Kommaheim, Offenbach")
+            self.assertEqual(True, o.json.get("ok", True), o.json)
+            self.assertEqual(1, o.json["events"], o.json)
+        finally:
+            fakt = next(f for f in s.get("Individual", "testbaum", xref="I21").json["facts"] if f["tag"] == "DEAT")
+            self.assertEqual(True, s.post("DeleteFact", "testbaum", {"factId": fakt["id"]}, xref="I21").json["ok"])
+
     def test_suche_allgemein(self):
         """Search (Stufe 61), allgemeine Suche: Personen und Familien, auf Wunsch Quellen, Archive, Notizen, Orte."""
         s = U.sitzung("admin")

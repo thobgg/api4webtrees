@@ -1162,9 +1162,10 @@ trait PlaceActions
         if ($placeIds === []) {
             return [];
         }
-        // "2 PLAC Kortau, Allenstein" - genau dieser Ort, Leerzeichen um die Kommas wie bei webtrees beliebig
+        // "2 PLAC Kortau, Allenstein" - genau dieser Ort, Leerzeichen um die Kommas wie bei webtrees beliebig; leere Teile
+        // vorn und hinten laesst webtrees weg ("Kortau, Allenstein," aus manchen Programmen), also hier auch
         $parts   = array_map(static fn (string $t): string => preg_quote($t, '/'), explode(', ', $name));
-        $pattern  = '/\n2 PLAC ' . implode(' *,[, ]*', $parts) . ' *(?:\n|$)/iu';
+        $pattern  = '/\n2 PLAC [, ]*' . implode(' *,[, ]*', $parts) . '[, ]*(?:\n|$)/iu';
         $records = [];
 
         foreach ($this->recordsAtPlaces($tree, $placeIds) as $record) {
