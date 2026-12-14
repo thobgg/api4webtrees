@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.46.0 – not yet released
+## 1.46.0 – 2026-12-14
 **Level 65 – the kind of an event can be changed.**
 A field. `POST Fact` with `factId` takes `tag` and changes the kind of the event – a baptism that is really the birth
 no longer has to be entered again. Allowed within BIRT, CHR and BAPM; DEAT, BURI and CREM; MARR, ENGA and MARB
