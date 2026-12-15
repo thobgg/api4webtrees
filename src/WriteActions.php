@@ -34,6 +34,7 @@ use function array_values;
 use function array_map;
 use function array_splice;
 use function array_pad;
+use function array_slice;
 use function array_keys;
 use function array_filter;
 use function array_merge;
@@ -907,6 +908,127 @@ trait WriteActions
     }
 
     /**
+     * Gemeinsame Notiz anlegen oder ihren Text aendern (ab Stufe 66): ohne ?xref neu, mit ?xref=N1 aendern.
+     * Rumpf: { text } - mehrere Zeilen erlaubt. Wie CreateNoteAction und EditNoteAction des Kerns: der Text steht in der
+     * Kopfzeile "0 @N1@ NOTE ..." und ihren Fortsetzungen; alles andere am Datensatz (Quellen, Sperre, Kennnummern)
+     * bleibt beim Aendern. Geloescht wird ueber DeleteRecord, angehaengt ueber Fact mit gedcom "1 NOTE @N1@".
+     */
+    public function postNoteAction(ServerRequestInterface $request): ResponseInterface
+    {
+        $tree = Validator::attributes($request)->tree();
+        $xref = $this->xrefOptional($request);
+        $text = $this->str($this->body($request), 'text');
+
+        if (trim($text) === '') {
+            return $this->error(400, 'text-missing');
+        }
+
+        if (GedcomText::looksLikePointer($text)) {
+            return $this->error(400, 'invalid-value');
+        }
+
+        $text = GedcomText::multiline($text, 1);
+
+        if ($xref === '') {
+            if (!Auth::isEditor($tree)) {
+                return $this->error(403, 'not-editable');
+            }
+
+            $note = $tree->createRecord('0 @@ NOTE ' . $text);
+
+            return $this->written($note, ['xref' => $note->xref()], 201);
+        }
+
+        $note   = Registry::noteFactory()->make($xref, $tree);
+        $denied = $this->denyEdit($note);
+
+        if ($denied !== null) {
+            return $denied;
+        }
+
+        // Die Kopfzeile samt Fortsetzungen ersetzen (der Kern kennt hier nur CONT; aus fremden Programmen kommt auch CONC)
+        $gedcom = (string) preg_replace_callback(
+            '/^0 @[^@]+@ NOTE[^\n]*(\n1 (CONT|CONC)[^\n]*)*/',
+            static fn (array $match): string => '0 @' . $note->xref() . '@ NOTE ' . $text,
+            $note->gedcom()
+        );
+
+        $note->updateRecord($gedcom, true);
+
+        return $this->written($note, ['xref' => $note->xref()]);
+    }
+
+    /**
+     * Den GEDCOM-Text eines ganzen Datensatzes ersetzen (ab Stufe 66): ?xref=I123   Rumpf: { gedcom }
+     * Das Gegenstueck zu GET Gedcom und zu "GEDCOM-Rohdaten bearbeiten" im Kern (EditRawRecordAction). Wer darf, wie
+     * bei GET Gedcom: Verwalter der Website immer, sonst wer den Datensatz bearbeiten darf, wenn im Baum
+     * SHOW_GEDCOM_RECORD an ist - sonst gedcom-hidden.
+     * - Die Kopfzeile bleibt, wie sie ist (Kennung und Art); nur bei einer gemeinsamen Notiz darf sich ihr Text aendern.
+     * - Jede weitere Zeile ist "<Ebene> <TAG> [Wert]", die Ebene steigt hoechstens um eins - sonst invalid-gedcom.
+     *   Leerzeilen fallen weg. Was die Zeilen bedeuten, prueft die Route nicht - wie der Kern.
+     * - Fakten, die GET Gedcom dem Benutzer nicht zeigt, bleiben erhalten (am Ende des Datensatzes), wie im Kern.
+     *   Fehlt dort in einem sichtbaren Fakt ein Verweis auf einen Datensatz, den der Benutzer nicht sehen darf,
+     *   wird nichts geschrieben (hidden-links) - der Verweis ginge sonst verloren.
+     * - Der Aenderungsvermerk (1 CHAN) wird neu gesetzt, wie bei jeder Schreibroute.
+     * Ein zum Loeschen vorgemerkter Datensatz ist wie ueberall not-editable.
+     */
+    public function postGedcomAction(ServerRequestInterface $request): ResponseInterface
+    {
+        $tree   = Validator::attributes($request)->tree();
+        $record = Registry::gedcomRecordFactory()->make($this->xref($request), $tree);
+        $denied = $this->denyEdit($record);
+
+        if ($denied !== null) {
+            return $denied;
+        }
+
+        if (!Auth::isAdmin() && $tree->getPreference('SHOW_GEDCOM_RECORD') !== '1') {
+            return $this->error(403, 'gedcom-hidden');
+        }
+
+        $lines = array_values(array_filter(
+            explode("\n", str_replace(["\r\n", "\r"], "\n", $this->str($this->body($request), 'gedcom'))),
+            static fn (string $line): bool => trim($line) !== ''
+        ));
+        $lines = array_map(static fn (string $line): string => ltrim($line), $lines);
+        $old   = $this->rawGedcom($record);
+        $head  = explode("\n", $old['gedcom'], 2)[0];
+
+        if ($lines === []) {
+            return $this->error(400, 'invalid-gedcom');
+        }
+
+        $same_head = $lines[0] === $head
+            || $record->tag() === 'NOTE' && preg_match('/^0 @' . preg_quote($record->xref(), '/') . '@ NOTE( .*)?$/', $lines[0]) === 1;
+
+        if (!$same_head) {
+            return $this->error(400, 'invalid-gedcom');
+        }
+
+        $previous = 0;
+
+        foreach (array_slice($lines, 1) as $line) {
+            if (preg_match('/^([1-9]) [A-Z_][A-Z0-9_]*( .*)?$/', $line, $match) !== 1 || (int) $match[1] > $previous + 1) {
+                return $this->error(400, 'invalid-gedcom');
+            }
+
+            $previous = (int) $match[1];
+        }
+
+        if ($old['hiddenLinks']) {
+            return $this->error(409, 'hidden-links');
+        }
+
+        $gedcom = implode("\n", [...$lines, ...$old['hidden']]);
+
+        if ($gedcom !== $record->gedcom()) {
+            $record->updateRecord($gedcom, true);
+        }
+
+        return $this->written($record);
+    }
+
+    /**
      * Ereignis loeschen: ?xref=I123   Rumpf: { factId }
      */
     public function postDeleteFactAction(ServerRequestInterface $request): ResponseInterface
@@ -1320,12 +1442,13 @@ trait WriteActions
             if ($media === null || !$media->canShow()) {
                 return $this->error(404, 'media-not-found');
             }
+            // Ab Stufe 66: alreadyLinked sagt, ob die Verknuepfung schon bestand (dann aendert sich nichts)
             if (str_contains($record->gedcom(), "\n1 OBJE @" . $media->xref() . '@')) {
-                return $this->written($record, ['media' => $media->xref()]);
+                return $this->written($record, ['media' => $media->xref(), 'alreadyLinked' => true]);
             }
             $record->createFact('1 OBJE @' . $media->xref() . '@', true);
 
-            return $this->written($record, ['media' => $media->xref()]);
+            return $this->written($record, ['media' => $media->xref(), 'alreadyLinked' => false]);
         }
 
         $title = Registry::elementFactory()->make('OBJE:FILE:TITL')->canonical($this->str($body, 'title'));

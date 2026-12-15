@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.47.0 – 2026-12-15
+**Level 66 – shared notes can be written, sources and repositories merged, a record replaced as GEDCOM text.**
+Two routes. `POST Note` creates a shared note or changes its text. `POST Gedcom` replaces the GEDCOM text of a whole
+record, the counterpart of `GET Gedcom`: for the same users (administrators of the site, editors when the tree shows
+raw GEDCOM), first line unchanged, facts the user cannot see are kept, `hidden-links` when a link the user cannot see
+would be lost.
+Merging. `Merge` also takes two sources or two repositories; previews and `Merges` name the `type`, previews have
+`record1` and `record2`. What a record has only once (title, author, name …) is not suggested twice.
+Fields and parameters. `Source` and `Repository` have `noteFacts` – their notes with `factId`, so that `Fact` and
+`DeleteFact` add, change and remove single notes. `POST Media` with `media` answers `alreadyLinked`. `MediaList` takes
+`q` (title or file name). `Portrait` takes `size` (200, 400, 800).
+Fix. `GET Gedcom` showed the old and the new version of a fact side by side while a change was pending.
+
 ## 1.46.0 – 2026-12-14
 **Level 65 – the kind of an event can be changed.**
 A field. `POST Fact` with `factId` takes `tag` and changes the kind of the event – a baptism that is really the birth

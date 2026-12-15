@@ -91,7 +91,7 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
     // unter diesem Namen liegen bei Bestandsinstallationen noch die Einstellungen (siehe boot()).
     public const string OLD_MODULE_NAME = '_webtreesand-api_';
     // Was welche Stufe gebracht hat, steht in docs/API.md (Spalte "since") und in CHANGELOG.md.
-    public const int    API_VERSION = 65;
+    public const int    API_VERSION = 66;
 
     /** Benutzereinstellung je Baum: die Merkliste als Liste von Personenkennungen. */
     private const string BOOKMARKS_PREF = 'api4webtrees_bookmarks';
@@ -165,6 +165,8 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
     private const int ACCEPT_ALL_LIMIT = 10000;
     // Bilder: Vorschau in Listen (quadratisch zugeschnitten) und in der Medienansicht (eingepasst), Kantenlaenge in Pixeln
     private const int THUMB_SIZE   = 200;
+    // Ab Stufe 66: die Kantenlaengen, die Portrait mit ?size liefert
+    private const array PORTRAIT_SIZES = [200, 400, 800];
     // Fehlercodes, wenn webtrees selbst eine Anfrage an das Modul abweist (HttpException) - sonst "http-error"
     private const array HTTP_ERROR_CODES = [400 => 'bad-request', 403 => 'forbidden', 404 => 'not-found', 405 => 'method-not-allowed'];
     private const int PREVIEW_SIZE = 400;
@@ -287,7 +289,7 @@ class Api4WebtreesModule extends AbstractModule implements ModuleCustomInterface
 
     public function customModuleVersion(): string
     {
-        return '1.46.0';
+        return '1.47.0';
     }
 
     public function customModuleLatestVersionUrl(): string

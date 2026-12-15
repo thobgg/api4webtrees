@@ -57,10 +57,12 @@ use RuntimeException;
 use Throwable;
 
 use function abs;
+use function addcslashes;
 use function array_filter;
 use function array_flip;
 use function array_keys;
 use function array_map;
+use function array_shift;
 use function array_slice;
 use function array_unique;
 use function array_values;
@@ -98,6 +100,7 @@ use function min;
 use function ob_get_clean;
 use function ob_start;
 use function preg_match;
+use function preg_match_all;
 use function preg_quote;
 use function preg_replace;
 use function preg_split;
@@ -111,6 +114,7 @@ use function strtoupper;
 use function trim;
 use function usort;
 
+use const PREG_SET_ORDER;
 use const PREG_SPLIT_NO_EMPTY;
 
 /**
@@ -537,6 +541,8 @@ trait ReadActions
     /**
      * Das Hauptfoto einer Person als quadratische Vorschau ihres Ausschnitts (CROP am Verweis): ?xref=I123
      * Antwort ist das Bild selbst. portraitUrl() zeigt hierher, sobald der Verweis einen Ausschnitt hat.
+     * Ab Stufe 66: ?size=200|400|800 - Kantenlaenge in Pixeln (ohne Angabe oder mit einem anderen Wert 200). Feste
+     * Werte, weil jede Groesse eine eigene Datei im Zwischenspeicher belegt.
      */
     public function getPortraitAction(ServerRequestInterface $request): ResponseInterface
     {
@@ -557,7 +563,8 @@ trait ReadActions
 
         $filesystem = $tree->mediaFilesystem();
         $path       = $media_file->filename();
-        $size       = self::THUMB_SIZE;
+        $wanted     = Validator::queryParams($request)->string('size', '');
+        $size       = in_array($wanted, array_map(strval(...), self::PORTRAIT_SIZES), true) ? (int) $wanted : self::THUMB_SIZE;
 
         try {
             $key = implode(':', ['api4webtrees-portrait', $tree->name(), $path, (string) $filesystem->lastModified($path), (string) json_encode($crop), (string) $size]);
@@ -875,6 +882,8 @@ trait ReadActions
     /**
      * Alle Medienobjekte des Baums, neueste zuerst: ?page=<n>
      * Je Eintrag die verknuepften Personen (hoechstens drei Namen) - fuer die Fotouebersicht der App.
+     * Ab Stufe 66: ?q=<Text> nur Medienobjekte, deren Titel oder Dateiname den Text enthaelt - dieselbe Suche wie
+     * der Filter der Medienliste von webtrees (MediaListModule), zum Auswaehlen eines vorhandenen Bildes.
      */
     public function getMediaListAction(ServerRequestInterface $request): ResponseInterface
     {
@@ -883,8 +892,19 @@ trait ReadActions
         $offset = ($page - 1) * self::MEDIA_PAGE_SIZE;
 
         // Eine Zeile mehr holen, um zu wissen, ob es eine weitere Seite gibt.
-        $rows = DB::table('media')
+        $query  = trim(Validator::queryParams($request)->string('q', ''));
+        $rows   = DB::table('media')
             ->where('m_file', '=', $tree->id())
+            ->when($query !== '', static function (Builder $builder) use ($query): void {
+                $like = '%' . addcslashes($query, '\\%_') . '%';
+
+                $builder->whereIn('m_id', static function (Builder $sub) use ($like): void {
+                    $sub->select('m_id')->from('media_file')->whereColumn('media_file.m_file', '=', 'media.m_file')
+                        ->where(static function (Builder $either) use ($like): void {
+                            $either->where('multimedia_file_refn', 'LIKE', $like)->orWhere('descriptive_title', 'LIKE', $like);
+                        });
+                });
+            })
             ->orderByDesc('m_id')
             ->offset($offset)
             ->limit(self::MEDIA_PAGE_SIZE + 1)
@@ -915,7 +935,7 @@ trait ReadActions
             'page'     => $page,
             'nextPage' => $rows->count() > self::MEDIA_PAGE_SIZE ? $page + 1 : null,
             'data'     => $data,
-        ]);
+        ] + ($query === '' ? [] : ['query' => $query]));
     }
 
     /**
@@ -2126,8 +2146,52 @@ trait ReadActions
             'type'    => $record->tag(),
             'name'    => $this->recordName($record),
             'canEdit' => $record->canEdit(),
-            'gedcom'  => $record->privatizeGedcom(Auth::accessLevel($tree)),
+            'gedcom'  => $record->isPendingDeletion() ? $record->privatizeGedcom(Auth::accessLevel($tree)) : $this->rawGedcom($record)['gedcom'],
         ]);
+    }
+
+    /**
+     * Der Text eines Datensatzes, wie ihn der Benutzer sehen darf - Grundlage von GET Gedcom und POST Gedcom (Stufe 66).
+     * Dieselben Regeln wie privatizeGedcom() des Kerns: Fakten, die der Benutzer nicht sehen darf, fehlen, ebenso
+     * Verweise auf Datensaetze, die es nicht gibt oder die er nicht sehen darf. Anders als dort der Stand mit den
+     * ausstehenden Aenderungen, in der Reihenfolge des Datensatzes (privatizeGedcom() nennt bei einer ausstehenden
+     * Aenderung die alte und die neue Fassung eines Fakts).
+     * hidden: die Fakten, die fehlen. hiddenLinks: in einem sichtbaren Fakt fehlt ein Verweis auf einen vorhandenen
+     * Datensatz - wer diesen Text zurueckschreibt, wuerde den Verweis loeschen.
+     *
+     * @return array{gedcom:string,hidden:list<string>,hiddenLinks:bool}
+     */
+    private function rawGedcom(GedcomRecord $record): array
+    {
+        $level   = Auth::accessLevel($record->tree());
+        $visible = $record->facts([], false, $level, true)->map(static fn (Fact $fact): string => $fact->gedcom())->all();
+        $parts   = preg_split('/\n(?=1)/', $record->gedcom()) ?: [''];
+        $gedcom  = (string) array_shift($parts);
+        $hidden  = [];
+
+        foreach ($parts as $part) {
+            if (in_array($part, $visible, true)) {
+                $gedcom .= "\n" . $part;
+            } else {
+                $hidden[] = $part;
+            }
+        }
+
+        $hidden_links = false;
+        preg_match_all('/\n(\d) ' . Gedcom::REGEX_TAG . ' @(' . Gedcom::REGEX_XREF . ')@/', $gedcom, $matches, PREG_SET_ORDER);
+
+        foreach ($matches as $match) {
+            $target = Registry::gedcomRecordFactory()->make($match[2], $record->tree());
+
+            if ($target === null || !$target->canShow($level)) {
+                $next         = 1 + (int) $match[1];
+                $pattern      = '/\n' . $match[1] . ' ' . Gedcom::REGEX_TAG . ' @' . preg_quote($match[2], '/') . '@(\n[' . $next . '-9].*)*/';
+                $gedcom       = (string) preg_replace($pattern, '', $gedcom);
+                $hidden_links = $hidden_links || $target !== null;
+            }
+        }
+
+        return ['gedcom' => $gedcom, 'hidden' => $hidden, 'hiddenLinks' => $hidden_links];
     }
 
     /**
@@ -2203,6 +2267,7 @@ trait ReadActions
             'notes'       => $repo->facts(['NOTE'])->filter(static fn (Fact $f): bool => $f->canShow())
                 ->map(fn (Fact $f): string => $f->target() instanceof Note ? $f->target()->getNote() : $this->plainLines($f->value()))
                 ->filter(static fn (string $t): bool => trim($t) !== '')->values()->all(),
+            'noteFacts'  => $this->noteFacts($repo),
             'canEdit'     => $repo->canEdit(),
             'url'         => $repo->url(),
             'sources'     => $sources->take(self::LINKED_RECORDS_LIMIT)->all(),
@@ -2248,6 +2313,7 @@ trait ReadActions
             'notes'        => $source->facts(['NOTE'])->filter(static fn (Fact $f): bool => $f->canShow())
                 ->map(fn (Fact $f): string => $f->target() instanceof Note ? $f->target()->getNote() : $this->plainLines($f->value()))
                 ->filter(static fn (string $t): bool => trim($t) !== '')->values()->all(),
+            'noteFacts'   => $this->noteFacts($source),
             'media'        => $this->mediaJson($source),
             'repositories' => $this->sourceRepositories($source),
             'individuals'  => $individuals->take(self::LINKED_RECORDS_LIMIT)->map(fn (Individual $i): array => $this->personShort($i) + ['facts' => $citing_facts($i)])->values()->all(),
@@ -2261,6 +2327,32 @@ trait ReadActions
             'moreIndividuals' => max(0, $individuals->count() - self::LINKED_RECORDS_LIMIT),
             'moreFamilies'    => max(0, $families->count() - self::LINKED_RECORDS_LIMIT),
         ]);
+    }
+
+    /**
+     * Ab Stufe 66: die Notizen einer Quelle oder eines Archivs einzeln, je mit der Kennung des Fakts - damit ein Client
+     * sie ueber Fact (aendern, hinzufuegen) und DeleteFact (entfernen) schreiben kann. xref: die Kennung der gemeinsamen
+     * Notiz, null bei einer Notiz als Text. text ist der Text, wie er gespeichert ist (notes entfernt HTML und leere Notizen).
+     *
+     * @return list<array{factId:string,text:string,xref:string|null,canEdit:bool}>
+     */
+    private function noteFacts(GedcomRecord $record): array
+    {
+        return $record->facts(['NOTE'])
+            ->filter(static fn (Fact $fact): bool => $fact->canShow())
+            ->map(function (Fact $fact): array {
+                $target = $fact->target();
+                $shared = preg_match('/^@([^@]+)@$/', trim($fact->value()), $match) === 1;
+
+                return [
+                    'factId'  => $fact->id(),
+                    'text'    => $shared ? ($target instanceof Note && $target->canShow() ? $target->getNote() : '') : $fact->value(),
+                    'xref'    => $shared ? $match[1] : null,
+                    'canEdit' => $fact->canEdit(),
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     /**

@@ -104,6 +104,8 @@ def leseaufrufe(baum="testbaum"):
     aufrufe += [
         ("Export", baum, {"page": 1}),
         ("MediaList", baum, {}),
+        ("MediaList", baum, {"q": "bild"}),
+        ("MediaList", baum, {"q": LEBEND}),
         ("Bookmarks", baum, {}),
         ("Anniversaries", baum, {"days": 60}),
         ("Calendar", baum, {"view": "month", "year": 2026, "month": 3}),
@@ -1681,7 +1683,7 @@ class StufeZweiundfuenfzig(unittest.TestCase):
     """Alter und Verwandtschaft der Paten und Zeugen, Ereignis der Fundstelle, Notizen am Bild."""
 
     def test_stufe(self):
-        self.assertEqual(65, U.sitzung(None).get("Info").json["api"])
+        self.assertEqual(66, U.sitzung(None).get("Info").json["api"])
 
     def test_beteiligte_mit_alter_und_verwandtschaft(self):
         person = U.sitzung("admin").get("Individual", "testbaum", xref="I1").json
@@ -2130,6 +2132,9 @@ class Ausschnitt(unittest.TestCase):
         art, rot = bild(rot_url)
         self.assertEqual("image/png", art)
         self.assertEqual((200, 200), struct.unpack(">II", rot[16:24]))
+        # Stufe 66: size waehlt die Kantenlaenge (200, 400, 800); alles andere gibt 200
+        for size, kante in (("400", 400), ("800", 800), ("200", 200), ("123", 200), ("gross", 200)):
+            self.assertEqual((kante, kante), struct.unpack(">II", bild(rot_url + "&size=" + size)[1][16:24]), size)
         s.post("MediaCrop", "gedcoml", {"media": m, "crop": {"top": 0, "left": 50, "height": 60, "width": 50}}, xref="I2")
         blau_url = thumb()
         self.assertNotEqual(rot_url, blau_url, "neuer Ausschnitt, neue Adresse")
@@ -3483,6 +3488,299 @@ class StufeFuenfundsechzig(unittest.TestCase):
         self.assertEqual("invalid-tag", a.post("Fact", "testbaum", {"factId": ehe["id"], "tag": "BIRT"}, xref=fam).json["error"])
         self.assertTrue(a.post("Fact", "testbaum", {"factId": ehe["id"], "tag": "ENGA"}, xref=fam).json["ok"])
         self.assertIn("\n1 ENGA\n2 DATE 1870\n2 TYPE RELIGIOUS", self.ged("wt_families", "f_gedcom", fam))
+
+
+class StufeSechsundsechzig(unittest.TestCase):
+    """Stufe 66 (Wunschliste family4webtrees): vorhandenes Bild verknuepfen und suchen, gemeinsame Notiz schreiben,
+    Notizen an Quelle und Archiv, Quellen und Archive zusammenfuehren, Datensatz roh ersetzen."""
+
+    BAUM = None
+
+    def ged(self, xref):
+        """Der gespeicherte Text eines Datensatzes (neue Datensaetze heissen in der Testumgebung alle X...), sonst None."""
+        for tabelle, k in (("wt_individuals", "i"), ("wt_families", "f"), ("wt_sources", "s"), ("wt_media", "m"), ("wt_other", "o")):
+            zeilen = umgebung.sql(f"SELECT {k}_gedcom FROM {tabelle} WHERE {k}_id = ? AND {k}_file = ?", xref, self.baum())
+            if zeilen:
+                return zeilen[0][0]
+        return None
+
+    def baum(self):
+        return umgebung.sql("SELECT gedcom_id FROM wt_gedcom WHERE gedcom_name = 'testbaum'")[0][0]
+
+    def person(self, s, **felder):
+        a = s.post("AddIndividual", "testbaum", {"relation": "none", "given": "Sechs", "surname": "Stufe", "sex": "M", "dead": True} | felder)
+        self.assertEqual(True, a.json["ok"], a)
+        return a.json["xref"]
+
+    def test_bild_verknuepfen_und_suchen(self):
+        a = U.sitzung("admin")
+        p1, p2 = self.person(a), self.person(a)
+        rumpf, art = manifest.multipart({"title": "Suchbild Sechsundsechzig"}, ("suchbild.png", manifest.PNG, "image/png"))
+        req = urllib.request.Request(a.url("/module/_api4webtrees_/Media/testbaum", xref=p1), data=rumpf, method="POST")
+        req.add_header("Content-Type", art)
+        req.add_header("X-CSRF-TOKEN", a.csrf)
+        m = a._senden(req).json["media"]
+        # Verknuepfen: beim ersten Mal neu, beim zweiten Mal alreadyLinked - und nur eine Verknuepfung
+        erst = a.post("Media", "testbaum", {"media": m}, xref=p2).json
+        self.assertEqual((True, m, False), (erst["ok"], erst["media"], erst["alreadyLinked"]), erst)
+        noch = a.post("Media", "testbaum", {"media": m}, xref=p2).json
+        self.assertEqual((True, m, True), (noch["ok"], noch["media"], noch["alreadyLinked"]), noch)
+        self.assertEqual(1, self.ged(p2).count(f"1 OBJE @{m}@"))
+        self.assertEqual("media-not-found", a.post("Media", "testbaum", {"media": "M999"}, xref=p2).json["error"])
+        # Suche nach Titel (Gross/Klein egal) und Dateiname; % und _ sind Text, keine Platzhalter
+        for q in ("suchbild sechs", "Sechsundsechzig"):
+            liste = a.get("MediaList", "testbaum", q=q).json
+            self.assertEqual(([m], q, None), ([e["xref"] for e in liste["data"]], liste["query"], liste["nextPage"]), liste)
+        datei = umgebung.sql("SELECT multimedia_file_refn FROM wt_media_file WHERE m_id = ? AND m_file = ?", m, self.baum())[0][0]
+        # (andere Tests laden dieselbe Datei hoch - der Dateiname ist der Hash des Inhalts, also mehrere Treffer)
+        self.assertIn(m, [e["xref"] for e in a.get("MediaList", "testbaum", q=datei[:12]).json["data"]])
+        for q in ("gibtesnichtsechs", "%", "Suchbild_Sechs"):
+            self.assertEqual([], a.get("MediaList", "testbaum", q=q).json["data"], q)
+        ohne = a.get("MediaList", "testbaum").json
+        self.assertNotIn("query", ohne)
+        self.assertIn(m, [e["xref"] for e in ohne["data"]])
+        # Gast: die Suche zeigt nur, was er sehen darf - das Bild haengt nur an Verstorbenen, also sichtbar
+        self.assertEqual([m], [e["xref"] for e in U.sitzung(None).get("MediaList", "testbaum", q="Suchbild").json["data"]])
+        for x in (m, p1, p2):
+            self.assertTrue(a.post("DeleteRecord", "testbaum", {}, xref=x).json["ok"])
+
+    def test_gemeinsame_notiz_schreiben(self):
+        a = U.sitzung("admin")
+        b = U.sitzung("bearbeiter")
+        for wer in (None, "mitglied"):
+            self.assertNotEqual(True, U.sitzung(wer).post("Note", "testbaum", {"text": "darf nicht"}).json.get("ok"), wer)
+        self.assertEqual("text-missing", a.post("Note", "testbaum", {"text": "  \n "}).json["error"])
+        self.assertEqual("text-missing", a.post("Note", "testbaum", {}).json["error"])
+        self.assertEqual("invalid-value", a.post("Note", "testbaum", {"text": "@I1@"}).json["error"])
+        neu = a.post("Note", "testbaum", {"text": "Erste Zeile\r\nzweite Zeile"}).json
+        self.assertEqual((True, False), (neu["ok"], neu["pending"]), neu)
+        n = neu["xref"]
+        self.assertTrue(self.ged(n).startswith(f"0 @{n}@ NOTE Erste Zeile\n1 CONT zweite Zeile"), self.ged(n))
+        self.assertEqual("Erste Zeile\nzweite Zeile", a.get("Note", "testbaum", xref=n).json["text"])
+        # Aendern ersetzt nur den Text; eine weitere Zeile des Datensatzes bleibt
+        self.assertTrue(a.post("Fact", "testbaum", {"gedcom": "1 REFN Sechsundsechzig"}, xref=n).json["ok"])
+        self.assertTrue(a.post("Note", "testbaum", {"text": "Kurz $1 \\0"}, xref=n).json["ok"])
+        ged = self.ged(n)
+        self.assertTrue(ged.startswith(f"0 @{n}@ NOTE Kurz $1 \\0\n1 "), ged)
+        self.assertIn("\n1 REFN Sechsundsechzig", ged)
+        self.assertNotIn("zweite Zeile", ged)
+        self.assertEqual("text-missing", a.post("Note", "testbaum", {"text": ""}, xref=n).json["error"])
+        self.assertEqual("not-found", a.post("Note", "testbaum", {"text": "x"}, xref="N999").json["error"])
+        self.assertEqual("not-found", a.post("Note", "testbaum", {"text": "x"}, xref="I1").json["error"], "nur Notizen")
+        self.assertNotEqual(True, U.sitzung("mitglied").post("Note", "testbaum", {"text": "x"}, xref=n).json.get("ok"))
+        # Bearbeiter: anlegen und aendern sind ausstehende Aenderungen
+        wartet = b.post("Note", "testbaum", {"text": "Vom Bearbeiter"}).json
+        self.assertEqual((True, True), (wartet["ok"], wartet["pending"]), wartet)
+        self.assertTrue(a.post("Reject", "testbaum", {}, xref=wartet["xref"]).json["ok"])
+        # Anhaengen an eine Person ueber Fact mit gedcom, Loeschen ueber DeleteRecord
+        p = self.person(a)
+        self.assertTrue(a.post("Fact", "testbaum", {"gedcom": f"1 NOTE @{n}@"}, xref=p).json["ok"])
+        self.assertIn(f"\n1 NOTE @{n}@", self.ged(p))
+        self.assertEqual([p], [i["xref"] for i in a.get("Note", "testbaum", xref=n).json["individuals"]])
+        for x in (p, n):
+            self.assertTrue(a.post("DeleteRecord", "testbaum", {}, xref=x).json["ok"])
+
+    def test_notizen_an_quelle_und_archiv(self):
+        a = U.sitzung("admin")
+        n = a.post("Note", "testbaum", {"text": "Gemeinsam fuer Quelle und Archiv"}).json["xref"]
+        archiv = a.post("Repository", "testbaum", {"name": "Notizarchiv"}).json["xref"]
+        quelle = a.post("Source", "testbaum", {"title": "Notizquelle", "note": "Erste Notiz"}).json["xref"]
+        for route, x in (("Source", quelle), ("Repository", archiv)):
+            def notizen():
+                return a.get(route, "testbaum", xref=x).json["noteFacts"]
+            vorher = len(notizen())
+            self.assertEqual(1 if route == "Source" else 0, vorher)
+            # hinzufuegen: als Text (mehrzeilig) und als Verweis auf die gemeinsame Notiz
+            self.assertTrue(a.post("Fact", "testbaum", {"gedcom": "1 NOTE Zweite Notiz\n2 CONT mit <b>Zeile</b>"}, xref=x).json["ok"])
+            self.assertTrue(a.post("Fact", "testbaum", {"gedcom": f"1 NOTE @{n}@"}, xref=x).json["ok"])
+            liste = notizen()
+            self.assertEqual(vorher + 2, len(liste), liste)
+            text, gemeinsam = liste[-2], liste[-1]
+            self.assertEqual(("Zweite Notiz\nmit <b>Zeile</b>", None, True), (text["text"], text["xref"], text["canEdit"]), text)
+            self.assertEqual(("Gemeinsam fuer Quelle und Archiv", n, True), (gemeinsam["text"], gemeinsam["xref"], gemeinsam["canEdit"]), gemeinsam)
+            # aendern ueber die Fakt-Kennung, entfernen ueber DeleteFact
+            self.assertTrue(a.post("Fact", "testbaum", {"factId": text["factId"], "gedcom": "1 NOTE Geaendert"}, xref=x).json["ok"])
+            self.assertEqual(["Geaendert", "Gemeinsam fuer Quelle und Archiv"], [e["text"] for e in notizen()][-2:])
+            self.assertTrue(a.post("DeleteFact", "testbaum", {"factId": gemeinsam["factId"]}, xref=x).json["ok"])
+            liste = notizen()
+            self.assertEqual((vorher + 1, "Geaendert"), (len(liste), liste[-1]["text"]), liste)
+            self.assertEqual("fact-not-found", a.post("DeleteFact", "testbaum", {"factId": gemeinsam["factId"]}, xref=x).json["error"])
+            # notes (seit Stufe 18/55) bleibt die Liste der Texte; Mitglieder sehen die Notizen, duerfen aber nicht aendern
+            self.assertIn("Geaendert", a.get(route, "testbaum", xref=x).json["notes"])
+            mitglied = U.sitzung("mitglied")
+            self.assertEqual([False], list({e["canEdit"] for e in mitglied.get(route, "testbaum", xref=x).json["noteFacts"]}))
+            self.assertNotEqual(True, mitglied.post("Fact", "testbaum", {"gedcom": "1 NOTE Mitglied"}, xref=x).json.get("ok"))
+            self.assertNotEqual(True, mitglied.post("DeleteFact", "testbaum", {"factId": liste[-1]["factId"]}, xref=x).json.get("ok"))
+            self.assertEqual(vorher + 1, len(notizen()))
+        for x in (quelle, archiv, n):
+            self.assertTrue(a.post("DeleteRecord", "testbaum", {}, xref=x).json["ok"])
+
+    def test_zzz_quellen_und_archive_zusammenfuehren(self):
+        a = U.sitzung("admin")
+        r1 = a.post("Repository", "testbaum", {"name": "Doppelarchiv", "address": "Weg 1"}).json["xref"]
+        r2 = a.post("Repository", "testbaum", {"name": "Doppelarchiv (alt)", "phone": "0123"}).json["xref"]
+        s1 = a.post("Source", "testbaum", {"title": "Doppelquelle", "author": "Amt", "repository": r1}).json["xref"]
+        s2 = a.post("Source", "testbaum", {"title": "Doppelquelle (Import)", "author": "Amt", "publication": "1900", "note": "Aus dem Import",
+                                           "repository": r2, "callNumber": "D 2"}).json["xref"]
+        p = self.person(a, birthDate="1850")
+        geburt = [f for f in a.get("Individual", "testbaum", xref=p).json["facts"] if f["tag"] == "BIRT"][0]["id"]
+        self.assertTrue(a.post("Citation", "testbaum", {"factId": geburt, "source": s2, "page": "Blatt 66"}, xref=p).json["ok"])
+        # Rechte und Fehler
+        self.assertEqual("not-manager", U.sitzung("bearbeiter").post("Merge", "testbaum", {"xref1": s1, "xref2": s2, "preview": True}).json["error"])
+        self.assertEqual("different-types", a.post("Merge", "testbaum", {"xref1": s1, "xref2": r1, "preview": True}).json["error"])
+        self.assertEqual("different-types", a.post("Merge", "testbaum", {"xref1": "I1", "xref2": s1}).json["error"])
+        self.assertEqual("not-found", a.post("Merge", "testbaum", {"xref1": "F1", "xref2": "F2", "preview": True}).json["error"], "Familien nicht")
+        # Vorschau Quelle: Titel und Autor der zweiten nicht (die erste hat sie), Veroeffentlichung, Notiz und Archiv schon
+        v = a.post("Merge", "testbaum", {"xref1": s1, "xref2": s2, "preview": True}).json
+        self.assertEqual((True, True, "SOUR", s1, s2), (v["ok"], v["preview"], v["type"], v["record1"]["xref"], v["record2"]["xref"]), v)
+        self.assertEqual(("SOUR", "Doppelquelle"), (v["record1"]["type"], v["record1"]["name"]))
+        self.assertNotIn("person1", v)
+        self.assertEqual([], v["suggestions"])
+        self.assertEqual({"TITL": True, "AUTH": True, "REPO": True}, {f["tag"]: f["keep"] for f in v["facts1"]}, v["facts1"])
+        self.assertEqual({"TITL": False, "AUTH": False, "PUBL": True, "NOTE": True, "REPO": True}, {f["tag"]: f["keep"] for f in v["facts2"]}, v["facts2"])
+        self.assertEqual("Doppelarchiv (alt) · D 2", [f for f in v["facts2"] if f["tag"] == "REPO"][0]["text"])
+        self.assertEqual([p], [l["xref"] for l in v["links"]], v["links"])
+        self.assertIn(f"@{s2}@", self.ged(p), "die Vorschau aendert nichts")
+        # Zusammenfuehren mit dem Vorschlag: s2 weg, das Zitat zeigt auf s1 und behaelt die Seite
+        m = a.post("Merge", "testbaum", {"xref1": s1, "xref2": s2}).json
+        self.assertEqual((True, False, "SOUR", s1, s2, False), (m["ok"], m["preview"], m["type"], m["xref"], m["removed"], m["pending"]), m)
+        self.assertEqual("not-found", a.get("Source", "testbaum", xref=s2).json["error"])
+        self.assertIn(f"2 SOUR @{s1}@\n3 PAGE Blatt 66", self.ged(p))
+        ged = self.ged(s1)
+        self.assertEqual((1, 1, 1, 1), (ged.count("\n1 TITL "), ged.count("\n1 AUTH "), ged.count("\n1 PUBL 1900"), ged.count("\n1 NOTE Aus dem Import")), ged)
+        self.assertIn("\n1 TITL Doppelquelle\n", ged)
+        self.assertIn(f"\n1 REPO @{r1}@", ged)
+        self.assertIn(f"\n1 REPO @{r2}@\n2 CALN D 2", ged)
+        protokoll = a.get("Merges", "testbaum").json["merges"]
+        self.assertEqual((m["mergeId"], "SOUR", s1, s2, "Doppelquelle (Import)"),
+                         (protokoll[0]["id"], protokoll[0]["type"], protokoll[0]["xref"], protokoll[0]["removed"], protokoll[0]["removedName"]), protokoll[0])
+        self.assertTrue(all(e["type"] in ("INDI", "SOUR", "REPO") for e in protokoll), protokoll)
+        # Rueckgaengig: s2 ist wieder da, das Zitat zeigt wieder darauf
+        u = a.post("MergeUndo", "testbaum", {"id": m["mergeId"]}).json
+        self.assertEqual((True, s2), (u["ok"], u["removed"]), u)
+        self.assertEqual("Doppelquelle (Import)", a.get("Source", "testbaum", xref=s2).json["title"])
+        self.assertIn(f"2 SOUR @{s2}@\n3 PAGE Blatt 66", self.ged(p))
+        self.assertNotIn("PUBL", self.ged(s1))
+        # Archive: der Client waehlt selbst (keep2 mit der Telefonnummer, der alte Name nicht); die Quelle zeigt danach auf r1
+        v = a.post("Merge", "testbaum", {"xref1": r1, "xref2": r2, "preview": True}).json
+        self.assertEqual(("REPO", {"NAME": False, "PHON": True}), (v["type"], {f["tag"]: f["keep"] for f in v["facts2"]}), v)
+        self.assertEqual([s2], [l["xref"] for l in v["links"]])
+        telefon = [f["id"] for f in v["facts2"] if f["tag"] == "PHON"]
+        m = a.post("Merge", "testbaum", {"xref1": r1, "xref2": r2, "keep1": [f["id"] for f in v["facts1"]], "keep2": telefon}).json
+        self.assertEqual((True, "REPO", r1, r2), (m["ok"], m["type"], m["xref"], m["removed"]), m)
+        self.assertIsNone(self.ged(r2))
+        ged = self.ged(r1)
+        self.assertEqual((1, 1, 1), (ged.count("\n1 NAME Doppelarchiv"), ged.count("\n1 ADDR Weg 1"), ged.count("\n1 PHON 0123")), ged)
+        self.assertIn(f"\n1 REPO @{r1}@\n2 CALN D 2", self.ged(s2))
+        self.assertEqual("REPO", a.get("Merges", "testbaum").json["merges"][0]["type"])
+        for x in (p, s1, s2, r1):
+            self.assertTrue(a.post("DeleteRecord", "testbaum", {}, xref=x).json["ok"])
+
+    def test_datensatz_roh_schreiben(self):
+        a = U.sitzung("admin")
+        b = U.sitzung("bearbeiter")
+        p = self.person(a, birthDate="1850")
+
+        def ohne_chan(text):
+            return re.sub(r"\n1 CHAN(\n[2-9] [^\n]*)*", "", text).strip()
+
+        roh = a.get("Gedcom", "testbaum", xref=p).json["gedcom"]
+        kopf = roh.split("\n")[0]
+        self.assertEqual(f"0 @{p}@ INDI", kopf)
+        # Wer darf: wie GET Gedcom - Verwalter der Website immer, Bearbeiter nur mit der Baumeinstellung, sonst niemand
+        self.assertEqual("gedcom-hidden", b.post("Gedcom", "testbaum", {"gedcom": roh}, xref=p).json["error"])
+        self.assertEqual("gedcom-hidden", U.sitzung("verwalter").post("Gedcom", "testbaum", {"gedcom": roh}, xref=p).json["error"])
+        for wer in (None, "mitglied"):
+            self.assertNotEqual(True, U.sitzung(wer).post("Gedcom", "testbaum", {"gedcom": roh}, xref=p).json.get("ok"), wer)
+        self.assertEqual("not-found", a.post("Gedcom", "testbaum", {"gedcom": "0 @I999@ INDI"}, xref="I999").json["error"])
+        # Unveraendert zurueckgeschrieben: nichts passiert
+        aenderungen = umgebung.sql("SELECT COUNT(*) FROM wt_change WHERE xref = ?", p)[0][0]
+        self.assertTrue(a.post("Gedcom", "testbaum", {"gedcom": roh}, xref=p).json["ok"])
+        self.assertEqual(aenderungen, umgebung.sql("SELECT COUNT(*) FROM wt_change WHERE xref = ?", p)[0][0])
+        # Ersetzen: Leerzeilen und Windows-Zeilenenden fallen weg, die Reihenfolge ist die gesendete
+        neu = ohne_chan(roh).replace("2 DATE 1850", "2 DATE 1851\n2 PLAC Rohstadt") + "\n1 OCCU Rohberuf\n2 DATE 1880\n3 TIME 12:00"
+        r = a.post("Gedcom", "testbaum", {"gedcom": neu.replace("\n", "\r\n\r\n") + "\n\n"}, xref=p).json
+        self.assertEqual((True, p, False), (r["ok"], r["xref"], r["pending"]), r)
+        self.assertEqual(neu, ohne_chan(self.ged(p)))
+        self.assertEqual(1, self.ged(p).count("\n1 CHAN"), "der Aenderungsvermerk ist neu gesetzt, nicht doppelt")
+        self.assertEqual(neu, ohne_chan(a.get("Gedcom", "testbaum", xref=p).json["gedcom"]))
+        person = a.get("Individual", "testbaum", xref=p).json
+        self.assertEqual("Rohstadt", [f for f in person["facts"] if f["tag"] == "BIRT"][0]["place"]["name"])
+        # Ungueltig: nichts wird geschrieben
+        stand = self.ged(p)
+        for falsch in ("", "   ", neu.replace(kopf, f"0 @{p}@ FAM"), neu.replace(kopf, "0 @I1@ INDI"), neu.replace(kopf, kopf + " Text"),
+                       neu[len(kopf) + 1:], neu + "\n0 @X1@ SOUR", neu + "\n5 DATE 1900", neu + "\n1 occu klein", neu + "\nohne Ebene",
+                       neu + "\n1", neu + "\n1 @I1@ INDI", kopf + "\n2 DATE 1850"):
+            self.assertEqual("invalid-gedcom", a.post("Gedcom", "testbaum", {"gedcom": falsch}, xref=p).json.get("error"), falsch)
+        self.assertEqual("invalid-gedcom", a.post("Gedcom", "testbaum", {}, xref=p).json["error"])
+        self.assertEqual(stand, self.ged(p))
+        # Nur die Kopfzeile: alle Fakten weg (wie im Kern moeglich)
+        leer = self.person(a)
+        self.assertTrue(a.post("Gedcom", "testbaum", {"gedcom": f"0 @{leer}@ INDI\n1 NAME Nur /Name/"}, xref=leer).json["ok"])
+        self.assertEqual(f"0 @{leer}@ INDI\n1 NAME Nur /Name/", ohne_chan(self.ged(leer)))
+        # Gemeinsame Notiz: der Text steht in der Kopfzeile und darf sich aendern, Kennung und Art nicht
+        n = a.post("Note", "testbaum", {"text": "Alter Text\nzweite Zeile"}).json["xref"]
+        self.assertTrue(a.post("Gedcom", "testbaum", {"gedcom": f"0 @{n}@ NOTE Neuer Text\n1 CONT neue zweite Zeile\n1 REFN roh"}, xref=n).json["ok"])
+        self.assertEqual("Neuer Text\nneue zweite Zeile", a.get("Note", "testbaum", xref=n).json["text"])
+        self.assertEqual("invalid-gedcom", a.post("Gedcom", "testbaum", {"gedcom": f"0 @{n}@ SOUR Neuer Text"}, xref=n).json["error"])
+        # Quelle
+        q = a.post("Source", "testbaum", {"title": "Rohquelle"}).json["xref"]
+        self.assertTrue(a.post("Gedcom", "testbaum", {"gedcom": f"0 @{q}@ SOUR\n1 TITL Rohquelle neu\n1 AUTH Roh"}, xref=q).json["ok"])
+        self.assertEqual(("Rohquelle neu", "Roh"), (lambda j: (j["title"], j["author"]))(a.get("Source", "testbaum", xref=q).json))
+
+        umgebung.sql("REPLACE INTO wt_gedcom_setting (gedcom_id, setting_name, setting_value) VALUES (?, 'SHOW_GEDCOM_RECORD', '1')", self.baum())
+        try:
+            self.assertNotEqual(True, U.sitzung("mitglied").post("Gedcom", "testbaum", {"gedcom": roh}, xref=p).json.get("ok"))
+            # Bearbeiter: ein vertraulicher Fakt fehlt in seinem Text und bleibt beim Schreiben erhalten
+            g = self.person(a, birthDate="1840")
+            self.assertTrue(a.post("Fact", "testbaum", {"gedcom": "1 OCCU Geheimberuf66\n2 RESN confidential"}, xref=g).json["ok"])
+            vorher = self.ged(g)
+            sicht = b.get("Gedcom", "testbaum", xref=g).json["gedcom"]
+            self.assertNotIn("Geheimberuf66", sicht)
+            self.assertIn("2 DATE 1840", sicht)
+            r = b.post("Gedcom", "testbaum", {"gedcom": ohne_chan(sicht).replace("2 DATE 1840", "2 DATE 1841") + "\n1 OCCU Rohbearbeiter"}, xref=g).json
+            self.assertEqual((True, True), (r["ok"], r.get("pending")), (r, sicht))
+            # Ausstehend: GET Gedcom zeigt den neuen Stand, jede Zeile einmal (nicht alte und neue Fassung nebeneinander)
+            wartend = b.get("Gedcom", "testbaum", xref=g).json["gedcom"]
+            self.assertEqual((1, 1, 1, 0), (wartend.count("1 OCCU Rohbearbeiter"), wartend.count("\n1 SEX M"), wartend.count("\n1 BIRT"), wartend.count("1840")), wartend)
+            self.assertNotIn("Geheimberuf66", wartend)
+            self.assertTrue(a.post("Accept", "testbaum", {}, xref=g).json["ok"])
+            nachher = self.ged(g)
+            self.assertIn("\n1 OCCU Geheimberuf66\n2 RESN confidential", nachher, "der verborgene Fakt ist noch da")
+            self.assertEqual(sorted(ohne_chan(vorher).replace("1840", "1841").split("\n") + ["1 OCCU Rohbearbeiter"]), sorted(ohne_chan(nachher).split("\n")), "sonst nichts verloren")
+            self.assertTrue(a.post("DeleteRecord", "testbaum", {}, xref=g).json["ok"])
+            # Anna (I2): ihre Familie F1 hat ein vertrauliches Kind, der Bearbeiter sieht den Verweis darauf nicht -
+            # zurueckschreiben wuerde sie aus der Familie loesen, also wird nichts geschrieben
+            vorher = self.ged("I2")
+            sicht = b.get("Gedcom", "testbaum", xref="I2").json["gedcom"]
+            self.assertNotIn(SEGMENT_KONFIDENZ, sicht)
+            self.assertIn(SEGMENT_PRIVAT, sicht)
+            self.assertNotIn("@F1@", sicht)
+            self.assertEqual("hidden-links", b.post("Gedcom", "testbaum", {"gedcom": sicht + "\n1 OCCU Rohbearbeiter"}, xref="I2").json["error"])
+            self.assertEqual(vorher, self.ged("I2"))
+            # Ein Verweis auf einen Datensatz, den der Bearbeiter nicht sehen darf (S2 ist vertraulich): nichts wird geschrieben
+            self.assertTrue(a.post("Fact", "testbaum", {"gedcom": "1 RESI\n2 PLAC Verweisort\n2 SOUR @S2@\n3 PAGE Seite 6"}, xref=p).json["ok"])
+            sicht = b.get("Gedcom", "testbaum", xref=p).json["gedcom"]
+            self.assertIn("Verweisort", sicht)
+            self.assertNotIn("@S2@", sicht)
+            stand = self.ged(p)
+            self.assertEqual("hidden-links", b.post("Gedcom", "testbaum", {"gedcom": sicht + "\n1 OCCU Geht nicht"}, xref=p).json["error"])
+            self.assertEqual(stand, self.ged(p))
+            self.assertEqual([], umgebung.sql("SELECT change_id FROM wt_change WHERE status = 'pending' AND xref = ?", p))
+            # der Verwalter der Website sieht den Verweis und kann schreiben
+            voll = a.get("Gedcom", "testbaum", xref=p).json["gedcom"]
+            self.assertIn("2 SOUR @S2@\n3 PAGE Seite 6", voll)
+            self.assertTrue(a.post("Gedcom", "testbaum", {"gedcom": voll + "\n1 OCCU Geht"}, xref=p).json["ok"])
+            self.assertIn("2 SOUR @S2@\n3 PAGE Seite 6", self.ged(p))
+            # Zum Loeschen vorgemerkt: wie bei jeder Schreibroute not-editable
+            weg = self.person(a)
+            self.assertTrue(b.post("DeleteRecord", "testbaum", {}, xref=weg).json["ok"])
+            self.assertEqual("not-editable", a.post("Gedcom", "testbaum", {"gedcom": f"0 @{weg}@ INDI\n1 NAME X /Y/"}, xref=weg).json["error"])
+            self.assertTrue(a.post("Accept", "testbaum", {}, xref=weg).json["ok"])
+        finally:
+            umgebung.sql("DELETE FROM wt_gedcom_setting WHERE gedcom_id = ? AND setting_name = 'SHOW_GEDCOM_RECORD'", self.baum())
+        for x in (p, leer, n, q):
+            self.assertTrue(a.post("DeleteRecord", "testbaum", {}, xref=x).json["ok"])
 
 
 if __name__ == "__main__":

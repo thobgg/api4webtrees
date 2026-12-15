@@ -100,7 +100,9 @@ ROUTEN = [
      "administrators of the site and – when the tree preference “Allow users to see raw GEDCOM records” is on – to "
      "everyone who may edit the record; all others get `gedcom-hidden`. `Info.trees[].showGedcom` tells in advance. "
      "The text is filtered by webtrees for the viewer, as in an export: lines the viewer may not see and links to "
-     "records the viewer may not see are left out. Read only.",
+     "records the viewer may not see are left out. From level 66 a record with a pending change is shown in its "
+     "new state (before, the old and the new version of a changed fact stood side by side), and `POST Gedcom` writes "
+     "a record back.",
      [P("xref", "Record identifier, e.g. `I1`, `F1`, `S1`", pflicht=True)], None),
     ("get", "Repository", True, 55, "visitor",
      "One repository (archive): name, address, phone, e-mail, web address, notes and the sources that refer to it, "
@@ -111,8 +113,11 @@ ROUTEN = [
      "that carry the citation (at most 1000 each; `moreIndividuals`, `moreFamilies`).",
      [P("xref", "Source identifier, e.g. `S12`", pflicht=True)], None),
     ("get", "Repositories", True, 18, "visitor", "All repositories (archives) the viewer may see, with address and how many sources refer to them.", [], None),
-    ("get", "MediaList", True, 2, "visitor", "All media objects, newest first, 60 per page, with up to three linked names.",
-     [P("page", "Page, from 1", "integer")], None),
+    ("get", "MediaList", True, 2, "visitor", "All media objects, newest first, 60 per page, with up to three linked names. "
+     "From level 66 `q` keeps only media objects whose title or file name contains the text (case-insensitive, like the "
+     "filter of the webtrees media list) – to pick an existing image for `POST Media` with `media`; the answer then "
+     "repeats it as `query`.",
+     [P("page", "Page, from 1", "integer"), P("q", "Only media objects whose title or file name contains this text (level 66)")], None),
     ("get", "Anniversaries", True, 4, "visitor",
      "Birthdays, weddings and deaths in the next `days` days. At most 100 entries: per day living people first, "
      "then round anniversaries (25, 50 …); `total` and `more` tell whether there were more (since 1.9.6). "
@@ -283,9 +288,15 @@ ROUTEN = [
      "facts, `link` the ones that always stay), the records that link to `xref2` and `suggestions` – further pairs that are "
      "probably the same person too (father, mother, spouses and children with the same name). Without `preview` the merge "
      "is done and remembered: `mergeId` is the handle for `MergeUndo`. Only managers of the tree, like in webtrees. Without "
-     "automatic acceptance the changes are pending as usual.",
-     [], "`{xref1, xref2, keep1?, keep2?, preview?}`. Answer (preview): `{ok, preview, person1, person2, facts1, facts2, links, "
-     "suggestions}`; (merge): `{ok, preview, xref, removed, mergeId, records, pending}`."),
+     "automatic acceptance the changes are pending as usual. From level 66 also two sources or two repositories (duplicates "
+     "after an import) – webtrees merges every kind of record the same way: `type` (`INDI`, `SOUR`, `REPO`) and "
+     "`record1`/`record2` (`{xref, type, name}`) are in every preview, `person1`/`person2` only for individuals, "
+     "`suggestions` is empty for the others. What a source or repository has only once in webtrees (title, author, "
+     "publication, abbreviation, text; name, address, phone …) is not suggested from the second record when the first "
+     "has it; notes and repositories of both stay. Two records of different kinds give `different-types`; families, "
+     "shared notes and media objects cannot be merged here (`not-found`, as before level 66 for everything but individuals).",
+     [], "`{xref1, xref2, keep1?, keep2?, preview?}`. Answer (preview): `{ok, preview, type, record1, record2, person1?, person2?, "
+     "facts1, facts2, links, suggestions}`; (merge): `{ok, preview, type, xref, removed, mergeId, records, pending}`."),
     ("post", "MergeUndo", True, 29, "manager",
      "Take a merge back. webtrees keeps every change with the old and the new text; the module remembered which changes "
      "belong to the merge and replays the old texts in reverse order – the deleted individual comes back under its old "
@@ -295,7 +306,8 @@ ROUTEN = [
      [], "`{id, preview?}`. Answer: `{ok, preview, xref, removed, records, pending?}`."),
     ("get", "Merges", True, 29, "manager",
      "The merges of this tree, newest first: who merged whom into whom and when, how many records were changed, and "
-     "whether the merge was undone (`undone`: time or `null`).", [], None),
+     "whether the merge was undone (`undone`: time or `null`). From level 66 `type` names the kind of the records "
+     "(`INDI`, `SOUR`, `REPO`).", [], None),
     ("post", "Fact", True, 1, "editor",
      "Add or change a fact or event. Unmentioned sub-lines (sources, media …) are kept when changing. From level 32 a new or "
      "changed place gets the GEDCOM-L pointer `3 _LOC @L1@` when it belongs to exactly one `_LOC` record (pointers at other events "
@@ -315,7 +327,10 @@ ROUTEN = [
      "place or value is written as `1 WILL Y`. `tag` with `factId` (level 65) changes the kind of event, only within "
      "BIRT ↔ CHR ↔ BAPM, DEAT ↔ BURI ↔ CREM and MARR ↔ ENGA ↔ MARB: only the first line changes, everything below it "
      "(date, place, sources, notes, media, associates) stays; other fields may be sent along. The same tag as before "
-     "changes nothing, any other tag gives `invalid-tag`. Errors `invalid-name`, `invalid-tag`, `invalid-value`."),
+     "changes nothing, any other tag gives `invalid-tag`. The notes of a source or repository are written with this route "
+     "too: `xref` of the source or repository and `{gedcom: \"1 NOTE text\"}` adds a note (`2 CONT` for further lines, "
+     "`1 NOTE @N1@` attaches a shared note), with `factId` from `noteFacts` (level 66) it changes one. "
+     "Errors `invalid-name`, `invalid-tag`, `invalid-value`."),
     ("post", "Association", True, 20, "editor",
      "Write godparents, witnesses and other associates of a fact. `linked` replaces the linked individuals (`2 _ASSO` + "
      "`3 RELA`, written as webtrees does: `godparent`/`witness`; `other` needs `rela`); an individual already linked keeps "
@@ -335,6 +350,27 @@ ROUTEN = [
      "line of its kind is replaced – further phone numbers, structured address lines (`CITY`, `POST` …), notes and "
      "everything else of the record stay.",
      [P("xref", "Repository identifier when changing, e.g. `R1`")], "`{name?, address?, phone?, email?, www?}`"),
+    ("post", "Note", True, 66, "editor",
+     "Create a shared note (no `xref`) or change its text (`xref`) – the record `0 @N1@ NOTE`, in GEDCOM 7 `SNOTE`, as "
+     "webtrees' own forms do. `text` may have several lines. When changing, only the text is replaced; everything else "
+     "of the record (sources, restriction, reference numbers) stays. To attach the note to an individual, family, "
+     "source or repository use `Fact` with `{gedcom: \"1 NOTE @N1@\"}`, to delete it `DeleteRecord`; `GET Note` reads "
+     "it and names who refers to it. Errors `text-missing`, `invalid-value` (a text that is itself a pointer `@…@`).",
+     [P("xref", "Note identifier when changing, e.g. `N1`")], "`{text}`. Answer: `{ok, xref, pending}`."),
+    ("post", "Gedcom", True, 66, "editor",
+     "Replace the GEDCOM text of a whole record – the counterpart of `GET Gedcom` and of “Edit the raw GEDCOM” in "
+     "webtrees; a single fact is written raw with `Fact` and `gedcom`. Who may: as for `GET Gedcom` – administrators "
+     "of the site, and when the tree preference “Allow users to see raw GEDCOM records” is on everyone who may edit "
+     "the record; all others get `gedcom-hidden` (`Info.trees[].showGedcom` tells in advance). Send the text of "
+     "`GET Gedcom` with your changes. The first line must stay as it is (identifier and record type; only the text of "
+     "a shared note in it may change). Every further line must be `level TAG [value]` with levels that rise by at "
+     "most one, otherwise `invalid-gedcom`; empty lines are dropped. What the lines mean is not checked, as in webtrees. "
+     "Facts that `GET Gedcom` does not show this user are kept (they move to the end of the record), as webtrees "
+     "does. If a fact the user sees lacks a link to a record the user may not see (e.g. the family of a confidential "
+     "child), nothing is written and the answer is `hidden-links` – the link would be lost. The change stamp "
+     "(`1 CHAN`) is set anew; a `CHAN` in the text is replaced. Text sent back unchanged writes nothing. Without "
+     "automatic acceptance the change is pending as usual.",
+     [XREF], "`{gedcom}`. Answer: `{ok, xref, pending}`."),
     ("post", "MediaFromFile", True, 18, "editor",
      "Media object for a file that already lies in the tree's media folder (e.g. a scan from the archive): returns the "
      "existing object's identifier or creates one, without linking it. `type` defaults to `document`.",
@@ -344,7 +380,8 @@ ROUTEN = [
      "Only the parts named in the body are replaced; everything else on the citation and the fact is kept.",
      [XREF], "`{factId?, index?, delete?, moveTo?, source?: \"S1\" | free text, page?, quality?: 0-3, date?, text?, note?, media?: [\"M1\"]}`"),
     ("post", "DeleteFact", True, 1, "editor", "Delete a fact or event (not links like FAMC/FAMS). From level 48 the last `NAME` of an individual "
-     "is refused with `last-name`; further names are deleted like any fact.", [XREF], "`{factId}`"),
+     "is refused with `last-name`; further names are deleted like any fact. A note of a source or repository is removed "
+     "the same way, with the `factId` from `noteFacts` (level 66).", [XREF], "`{factId}`"),
     ("post", "AddIndividual", True, 1, "editor", "Create an individual and link it as child, spouse, father or mother.", [],
      "`{relation: child|spouse|father|mother|none, relativeTo?, family?, given, surname, sex: M|F|U, birthDate?, "
      "birthPlace?, dead?, deathDate?, deathPlace?, marriageDate?, marriagePlace?, facts?: [...], pedigree?, nickname?}`. `nickname` (level 49): the nickname, written as `2 NICK` below "
@@ -359,8 +396,12 @@ ROUTEN = [
     ("post", "Unlink", True, 4, "editor", "Remove an individual from a family; the individual stays.", [],
      "`{family, individual}`"),
     ("post", "DeleteRecord", True, 4, "editor", "Delete a record with webtrees' own logic (links are removed too).", [XREF], None),
-    ("post", "Media", True, 1, "editor", "Upload a file as a media object and link it.", [XREF],
-     "`multipart/form-data`: `file`, `title?`, `note?`"),
+    ("post", "Media", True, 1, "editor", "Upload a file as a media object and link it. With `media` (level 23) no file "
+     "is uploaded: the existing media object is linked to the record – an individual, family or source –, which needs "
+     "only the right to edit, not the right to upload. From level 66 the answer then has `alreadyLinked`: `true` when "
+     "the record was linked to the media object before (nothing is changed, the answer is `ok` as before). "
+     "`MediaList` with `q` finds the media object.", [XREF],
+     "`multipart/form-data`: `file`, `title?`, `note?`, `type?`, `link?` – or JSON `{media: \"M5\"}`"),
     ("post", "UnlinkMedia", True, 8, "editor", "Unlink a media object; object and file stay.", [XREF], "`{media}`"),
     ("post", "PrimaryMedia", True, 8, "editor", "Make a linked image the main photo.", [XREF], "`{media}`"),
     ("get", "MediaObject", True, 40, "visitor",
@@ -373,8 +414,11 @@ ROUTEN = [
     ("get", "Portrait", True, 39, "visitor",
      "The main photo of an individual as a square thumbnail of their crop (`2 CROP` at their link to it) – the image itself, "
      "not JSON. `thumb` points here whenever that link has a crop (not when webtrees adds a watermark for the user); `crop` "
-     "in the address changes with the crop. Error `no-portrait` when there is no cropped main photo.",
-     [XREF, P("crop", "Changes with the crop, so caches never show an old part")], None),
+     "in the address changes with the crop. Error `no-portrait` when there is no cropped main photo. From level 66 `size` "
+     "chooses the edge length: `200` (default), `400` or `800` pixels – e.g. for the head of a person page; any other "
+     "value gives 200. A small crop is enlarged to the size asked for.",
+     [XREF, P("crop", "Changes with the crop, so caches never show an old part"),
+      P("size", "Edge length in pixels: `200`, `400` or `800` (level 66)", "integer")], None),
     ("post", "MediaCrop", True, 38, "editor",
      "Set the crop of a media link (GEDCOM 7 `2 CROP`, pixels): the part of the image that shows this record – each "
      "linked individual can have their own part of the same image, the file stays unchanged. Links the media object "
@@ -621,7 +665,26 @@ FELDER = {
         ("sources[].repositories", 55, "All repositories of the source as `{xref, name, callNumber}`, only those the "
          "viewer may see; `repository` and `callNumber` name only the first."),
     ],
+    ("get", "Source"): [
+        ("noteFacts", 66, "The notes of the source one by one, each with `factId` (for `Fact` and `DeleteFact`), "
+         "`text` as stored (line breaks as `\\n`), `xref` – the identifier of a shared note, `null` for a note written "
+         "as text – and `canEdit`. `notes` stays the list of texts."),
+    ],
+    ("get", "MediaList"): [
+        ("query", 66, "The search text, only when `q` was sent."),
+    ],
+    ("get", "Merges"): [
+        ("merges[].type", 66, "The kind of the merged records: `INDI`, `SOUR` or `REPO`."),
+    ],
+    ("post", "Merge"): [
+        ("type", 66, "The kind of the two records: `INDI`, `SOUR` or `REPO`."),
+        ("record1", 66, "`{xref, type, name}` of the record that stays, for every kind; `record2` the one that is absorbed. Preview only."),
+    ],
+    ("post", "Media"): [
+        ("alreadyLinked", 66, "Only with `media`: whether the record was linked to the media object before."),
+    ],
     ("get", "Repository"): [
+        ("noteFacts", 66, "The notes of the repository one by one, as in `Source`."),
         ("address", None, "`1 ADDR` with its continuation lines, as in `Repositories`; empty without one. `phone`, "
          "`email` and `www` are the first `1 PHON`, `1 EMAIL`, `1 WWW`, empty without one."),
         ("sources[].repositories", None, "All repositories of the source – this one and any others."),
@@ -858,6 +921,26 @@ def sammeln(u):
     quelle = admin.post("Source", "testbaum", {"title": "Manifestquelle", "author": "Manifest", "repository": archiv.json["xref"], "callNumber": "M 1"})
     merken("post", "Source", quelle)
     merken("post", "Source", admin.post("Source", "testbaum", {"publication": "Manifeststadt, 1900"}, xref=quelle.json["xref"]))
+    # Stufe 66: gemeinsame Notiz, Notizen an Quelle und Archiv mit Fakt-Kennung, Datensatz roh, vorhandenes Bild
+    notiz = admin.post("Note", "testbaum", {"text": "Manifestnotiz\nzweite Zeile"})
+    merken("post", "Note", notiz)
+    merken("post", "Note", admin.post("Note", "testbaum", {"text": "Manifestnotiz geaendert"}, xref=notiz.json["xref"]))
+    admin.post("Fact", "testbaum", {"gedcom": "1 NOTE @" + notiz.json["xref"] + "@"}, xref=quelle.json["xref"])
+    admin.post("Fact", "testbaum", {"gedcom": "1 NOTE Manifest am Archiv"}, xref=archiv.json["xref"])
+    merken("get", "Source", admin.get("Source", "testbaum", xref=quelle.json["xref"]))
+    merken("get", "Repository", admin.get("Repository", "testbaum", xref=archiv.json["xref"]))
+    merken("get", "Note", admin.get("Note", "testbaum", xref=notiz.json["xref"]))
+    roh = admin.get("Gedcom", "testbaum", xref=quelle.json["xref"])
+    merken("get", "Gedcom", roh)
+    merken("post", "Gedcom", admin.post("Gedcom", "testbaum", {"gedcom": roh.json["gedcom"] + "\n1 ABBR Manifest"}, xref=quelle.json["xref"]))
+    for _ in range(2):
+        merken("post", "Media", admin.post("Media", "testbaum", {"media": m}, xref=kind))
+    merken("get", "MediaList", admin.get("MediaList", "testbaum", q="manifestbild"))
+    # Zusammenfuehren zweier Quellen: Vorschau und Zusammenfuehren (das Protokoll liest spaeter jede Rolle)
+    q1 = admin.post("Source", "testbaum", {"title": "Manifestdoppel", "author": "Manifest"}).json["xref"]
+    q2 = admin.post("Source", "testbaum", {"title": "Manifestdoppel", "publication": "1901", "repository": archiv.json["xref"]}).json["xref"]
+    merken("post", "Merge", admin.post("Merge", "testbaum", {"xref1": q1, "xref2": q2, "preview": True}))
+    merken("post", "Merge", admin.post("Merge", "testbaum", {"xref1": q1, "xref2": q2}))
     merken("post", "Place", admin.post("Place", "testbaum", {"name": "Bieber, Gelnhausen", "gov": "MANIFEST1", "lat": 50.2, "lng": 9.3, "note": "Manifestort"}))
     merken("post", "PlaceRename", admin.post("PlaceRename", "testbaum", {"from": "Bieber, Gelnhausen", "to": "Bieber, Main-Kinzig", "preview": True}))
     fakt = admin.post("Fact", "testbaum", {"tag": "OCCU", "value": "Manifestberuf", "date": "1850"}, xref="I4")
