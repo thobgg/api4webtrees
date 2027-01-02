@@ -1,0 +1,21 @@
+{
+    "name": "thobgg/api4webtrees",
+    "description": "JSON interface for the apps wtAnd, wtWin and wtTux – and any other client. Reads and writes with the rights of the signed-in user.",
+    "type": "webtrees-module",
+    "license": "GPL-3.0-or-later",
+    "authors": [
+        {
+            "name": "Thomas Bugge"
+        }
+    ],
+    "homepage": "https://github.com/thobgg/api4webtrees",
+    "support": {
+        "issues": "https://github.com/thobgg/api4webtrees/issues"
+    },
+    "require": {
+        "php": ">=8.3"
+    },
+    "conflict": {
+        "fisharebest/webtrees": "<2.2 || >=2.3.0"
+    }
+}
